@@ -1,6 +1,7 @@
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { Button, buttonVariants, Chip } from "@heroui/react";
 
+import { isMySpacePath, MY_SPACE_HOME } from "../pages/my-space/mySpaceSections";
 import { useAuthStore } from "../store/useAuthStore";
 
 const Header = () => {
@@ -9,6 +10,7 @@ const Header = () => {
   const details = useAuthStore((state) => state.details);
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
+  const inMySpace = isMySpacePath(useLocation().pathname);
   const handleLogout = async () => {
     if (await logout()) navigate("/login", { replace: true });
   };
@@ -30,7 +32,7 @@ const Header = () => {
               ES
             </Chip.Label>
           </Chip>
-          {/* Amb sessió, en mòbil cedim l'espai a «Mi saldo»; el nom continua al nom accessible. */}
+          {/* Amb sessió, en mòbil cedim l'espai a «Mi espacio»; el nom continua al nom accessible. */}
           <p className={`whitespace-nowrap font-bold tracking-tight text-foreground ${account ? "sr-only sm:not-sr-only" : ""}`}>
             Grupo F4
           </p>
@@ -44,18 +46,15 @@ const Header = () => {
         <div className="flex items-center gap-3 sm:gap-4">
           {account ? (
             <>
-              {/* Fora del bloc ocult en mòbil: «Mi saldo» ha de ser accessible a qualsevol amplada. */}
-              <NavLink to="/my-balance" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                Mi saldo
-              </NavLink>
-              <NavLink to="/my-investments" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                Mis inversiones
-              </NavLink>
-              {account.is_promoter && (
-                <NavLink to="/my-opportunities" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                  Mis oportunidades
-                </NavLink>
-              )}
+              {/* Fora del bloc ocult en mòbil: «Mi espacio» ha de ser accessible a qualsevol amplada.
+                  Queda actiu a totes les seves seccions i als fluxos que en pengen (US01.10). */}
+              <Link
+                to={MY_SPACE_HOME}
+                aria-current={inMySpace ? "page" : undefined}
+                className={`${navLinkClass({ isActive: inMySpace })} whitespace-nowrap`}
+              >
+                Mi espacio
+              </Link>
               <Button variant="danger" size="lg" onPress={handleLogout} isDisabled={status === "loading"}>
                 Cerrar sesión
               </Button>

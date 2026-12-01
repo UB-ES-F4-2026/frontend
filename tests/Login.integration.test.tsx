@@ -121,14 +121,18 @@ describe("Login: del formulari a POST /api/auth/login", () => {
 });
 
 // La mateixa composició que src/main.tsx: SessionManager i App dins del router.
-describe("Login dins l'aplicació: la resposta decideix la capçalera i l'inici", () => {
+describe("Login dins l'aplicació: la resposta decideix la capçalera, l'inici i «Mi espacio»", () => {
   it.each([
-    ["sense entitat promotora no ofereix «Mis oportunidades»", false],
-    ["amb entitat promotora hi afegeix «Mis oportunidades»", true],
+    ["sense entitat promotora no té la pestanya «Mis oportunidades»", false],
+    ["amb entitat promotora té la pestanya «Mis oportunidades» al final", true],
   ])("un compte %s", async (_case, isPromoter) => {
     fetchMock.mockImplementation((url, init) => {
       if (url === "/api/auth/me") return Promise.resolve(json({ detail: "Invalid or missing session" }, 401));
       if (url === "/api/auth/login" && init?.method === "POST") return Promise.resolve(json(account(isPromoter)));
+      // BalanceRead (backend: app/schemas/wallet.py): «Mi espacio» s'obre a «Mi saldo».
+      if (url === "/api/me/wallet" && init?.method === "GET") {
+        return Promise.resolve(json({ available_cents: 2_500, committed_cents: 0, currency: "eur" }));
+      }
       return Promise.reject(new Error(`Petició inesperada: ${init?.method} ${url}`));
     });
     const user = userEvent.setup({ delay: null });
@@ -145,9 +149,11 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera i l'inici"
     // La navegació a l'inici pot arribar un render després que la capçalera reconegui la sessió.
     expect(await screen.findByRole("heading", { level: 1, name: /Encuentra tu próxima/ })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
-    expect(within(nav).getByRole("link", { name: "Mi saldo" })).toHaveAttribute("href", "/my-balance");
-    expect(within(nav).getByRole("link", { name: "Mis inversiones" })).toHaveAttribute("href", "/my-investments");
-    expect(within(nav).queryAllByRole("link", { name: "Mis oportunidades" })).toHaveLength(isPromoter ? 1 : 0);
+    expect(within(nav).getByRole("link", { name: "Mi espacio" })).toHaveAttribute("href", "/my-balance");
+    // Les seccions personals ja no són a la capçalera: s'hi arriba des de «Mi espacio».
+    for (const name of ["Mi saldo", "Mis inversiones", "Mis oportunidades"]) {
+      expect(within(nav).queryByRole("link", { name })).not.toBeInTheDocument();
+    }
     expect(within(nav).queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Registrarse" })).not.toBeInTheDocument();
     // Amb sessió, l'inici ja no ofereix crear un compte.
@@ -155,5 +161,14 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera i l'inici"
     expect(screen.queryByRole("form", { name: "Iniciar sesión" })).not.toBeInTheDocument();
     // Iniciar sessió no demana cap dada privada pel seu compte.
     expect(requests()).toEqual(["GET /api/auth/me", "POST /api/auth/login"]);
+
+    // «Mi espacio» obre «Mi saldo»; la pestanya de l'entitat depèn de la resposta del login.
+    await user.click(within(nav).getByRole("link", { name: "Mi espacio" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Mi saldo" })).toBeInTheDocument();
+    const tabs = within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Mi saldo", "Mis inversiones", ...(isPromoter ? ["Mis oportunidades"] : []),
+    ]);
+    expect(tabs.getByRole("link", { name: "Mi saldo" })).toHaveAttribute("aria-current", "page");
   });
 });
