@@ -17,7 +17,7 @@ export default defineConfig({
     setupFiles: "./tests/setup.ts",
     coverage: {
       provider: "v8",
-      reporter: ["text", "json", "html"],
+      reporter: ["text", "json", "html", "json-summary"],
       reportsDirectory: "./coverage",
       exclude: ["tests/**"],
     },
