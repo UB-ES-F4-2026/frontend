@@ -62,19 +62,19 @@ jobs:
           fi
           if ! git ls-remote --exit-code --heads "$repo" "refs/heads/$ref" >/dev/null; then
             if [[ "$EVENT_NAME" == pull_request ]]; then
-              echo "::error::El backend no tiene la rama $ref. Créala desde la rama equivalente antes de abrir esta PR."
+              echo "::error::Al backend hi falta la branca $ref. Crea-la a partir de la branca equivalent abans de presentar aquesta PR."
               exit 1
             fi
             # En un push, les branques release dels dos repositoris es creen per separat:
             # s'usa dev del backend en lloc de fallar.
-            echo "::warning::El backend no tiene la rama $ref (push a $ref); se usa dev."
+            echo "::warning::Al backend hi falta la branca $ref. Les proves del push a $ref faran servir dev."
             ref=dev
             git ls-remote --exit-code --heads "$repo" "refs/heads/$ref" >/dev/null || {
-              echo "::error::El backend no tiene ni la rama $REF_NAME ni dev."
+              echo "::error::Al backend hi falten les branques $REF_NAME i dev."
               exit 1
             }
           fi
-          echo "E2E con el backend de $ref"
+          echo "Proves E2E amb la branca $ref del backend"
           printf 'ref=%s\n' "$ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout Backend
