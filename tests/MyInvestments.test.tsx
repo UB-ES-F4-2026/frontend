@@ -27,6 +27,7 @@ const investment = (
   amount_cents: 10_000,
   created_at: "2026-11-11T10:00:00Z",
   estimated_equity: null,
+  can_retire: false,
   ...overrides,
   opportunity: {
     id: 7,

@@ -13,6 +13,7 @@ const investments = {
     amount_cents: 100_000,
     created_at: "2026-11-23T10:00:00Z",
     estimated_equity: null,
+    can_retire: true,
     opportunity: {
       id: 7,
       title: "Piso en Girona",
