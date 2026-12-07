@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import HomePage from "../src/pages/home/HomePage";
 import { useAuthStore } from "../src/store/useAuthStore";
+import { useFeatureFlagStore } from "../src/store/useFeatureFlagStore";
 
 const account = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z" };
 
@@ -10,6 +11,7 @@ const account = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:0
 beforeEach(() => {
   useAuthStore.setState(useAuthStore.getInitialState(), true);
   useAuthStore.setState({ sessionChecked: true });
+  useFeatureFlagStore.setState(useFeatureFlagStore.getInitialState(), true);
 });
 
 function renderHome() {
@@ -74,5 +76,16 @@ describe("HomePage", () => {
     renderHome();
 
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+
+  it("mostra el bàner de demostració només amb el flag demo_banner actiu", () => {
+    renderHome();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => useFeatureFlagStore.setState({ flags: { demo_banner: true } }));
+    expect(screen.getByRole("status")).toHaveTextContent(/feature flag/);
+
+    act(() => useFeatureFlagStore.setState({ flags: { demo_banner: false } }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
