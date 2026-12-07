@@ -9,7 +9,7 @@ Manténs les imatges del frontend, el Caddyfile i la CI d'aquest repositori. Les
 | `Dockerfile` | Imatge de desenvolupament: Node 22, `npm ci`, `npm run dev` amb Vite i proxy `/api` cap a `API_PROXY_TARGET` |
 | `Dockerfile.production` | Build de Vite i imatge final `caddy:2-alpine` que serveix `dist/` a `/srv`, amb `HEALTHCHECK` a `/healthz` |
 | `Caddyfile` | Port 8080, `/healthz`, `/api` i `/api/*` cap a `backend:8000`, resta amb fallback SPA a `index.html`. Sense TLS: el proxy del host el gestiona |
-| `.github/workflows/ci.yml` | Build de la imatge, `npm run build`, `npm test`, imatge de producció, `caddy validate`, smoke test, publicació a GHCR per digest en push a `release/*` i `hotfix/*`, `deploy-staging` des de `release/*` si `STAGING_DEPLOY_ENABLED` és `true`, i `deploy` des de `main` si `DEPLOY_ENABLED` és `true` |
+| `.github/workflows/ci.yml` | Build de la imatge, `npm run build`, `npm test`, imatge de producció, `caddy validate`, smoke test, publicació a GHCR per digest a cada PR cap a `main` (i en push a `release/*` i `hotfix/*` durant la transició), i des de `main` `deploy-staging` (si `STAGING_DEPLOY_ENABLED` és `true`) i després `deploy` a producció (si `DEPLOY_ENABLED` és `true`) |
 | `scripts/deploy-ci.sh` | Validació d'entrades i SSH al servidor per executar `deploy.py` amb el digest publicat, a producció o a staging segons `DEPLOY_ENVIRONMENT` |
 | `CI.md` | Com reproduir la CI en local |
 

@@ -42,7 +42,7 @@ jobs:
 
       # 2. Checkout del código del backend, de la misma rama que el destino de la PR
       #    (dev, release/x.y o main), para probar las dos partes de la misma versión.
-      #    Una PR de release/* o hotfix/* hacia main usa la rama homónima del backend
+      #    Una PR hacia main usa la rama homónima del backend
       #    si existe: es la combinación que se desplegará.
       - name: Choose Backend Branch
         id: backend-ref
@@ -56,7 +56,7 @@ jobs:
           # En un push no hi ha base_ref: s'usa la branca del propi push.
           ref="$BASE_REF"
           [[ "$EVENT_NAME" == push ]] && ref="$REF_NAME"
-          if [[ "$BASE_REF" == main && ( "$HEAD_REF" == release/* || "$HEAD_REF" == hotfix/* ) ]] &&
+          if [[ "$BASE_REF" == main && -n "$HEAD_REF" ]] &&
              git ls-remote --exit-code --heads "$repo" "refs/heads/$HEAD_REF" >/dev/null; then
             ref="$HEAD_REF"
           fi
