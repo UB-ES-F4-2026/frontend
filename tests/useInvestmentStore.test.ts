@@ -128,7 +128,7 @@ describe("useInvestmentStore.retireCommitment", () => {
     await useInvestmentStore.getState().retireCommitment(GIRONA_500);
 
     const state = useInvestmentStore.getState();
-    expect(state).toMatchObject({ status: "success", retireStatus: "success", retireDetails: "", lastRetired: GIRONA_500 });
+    expect(state).toMatchObject({ status: "success", retireStatus: "success", retireDetails: "" });
     expect(state.investments?.summary).toEqual({ total_committed_cents: 200_000, commitments_count: 2, in_funding_count: 2 });
     // L'aportació de 1.000,00 € a la mateixa oportunitat continua, amb el capital nou.
     expect(state.investments?.commitments.map((item) => item.id)).toEqual([11, 10]);
@@ -192,7 +192,7 @@ describe("useInvestmentStore.retireCommitment", () => {
 
     await expect(useInvestmentStore.getState().retireCommitment(GIRONA_500)).resolves.toBeNull();
 
-    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "error", retireDetails: RETIRE_NOT_ALLOWED, lastRetired: null });
+    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "error", retireDetails: RETIRE_NOT_ALLOWED });
     expect(useInvestmentStore.getState().investments?.summary).toEqual(LOADED.summary);
     expect(useWalletStore.getState().balance?.available_cents).toBe(50_000);
     // La llista es torna a llegir sense passar per la càrrega.
@@ -231,7 +231,7 @@ describe("useInvestmentStore.retireCommitment", () => {
     await useInvestmentStore.getState().retireCommitment(GIRONA_500);
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "success", retireDetails: "", lastRetired: GIRONA_500 });
+    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "success", retireDetails: "" });
   });
 
   it("resetRetirement descarta l'error i la resposta d'una retirada en curs, però la retirada s'aplica", async () => {
@@ -244,8 +244,8 @@ describe("useInvestmentStore.retireCommitment", () => {
     response.resolve(retired(GIRONA_500, 21_550_000));
     await pending;
 
-    // El backend ja l'ha retirada: la llista i el saldo ho reflecteixen, però sense avís.
-    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "idle", retireDetails: "", lastRetired: null });
+    // El backend ja l'ha retirada: la llista i el saldo ho reflecteixen, però el diàleg ja no hi és.
+    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "idle", retireDetails: "" });
     expect(useInvestmentStore.getState().investments?.commitments).toHaveLength(2);
     expect(useWalletStore.getState().balance?.available_cents).toBe(100_000);
   });

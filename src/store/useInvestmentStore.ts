@@ -91,11 +91,9 @@ interface InvestmentState {
   retireStatus: "idle" | RequestStatus;
   // "" amb la sessió caducada: SessionManager ja porta al login.
   retireDetails: string;
-  // Última aportació retirada, perquè la pàgina pugui anunciar-ho.
-  lastRetired: Investment | null;
   // Retira una aportació sencera. Mai llança: retorna null si no s'ha retirat.
   retireCommitment: (investment: Investment) => Promise<Investment | null>;
-  // Descarta la retirada en curs i el seu error, però no l'avís de l'última retirada.
+  // Descarta la retirada en curs i el seu error.
   resetRetirement: () => void;
 }
 
@@ -131,7 +129,6 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
 
   retireStatus: "idle",
   retireDetails: "",
-  lastRetired: null,
   retireCommitment: async (investment) => {
     // Evita retirar dues vegades amb un doble clic a «Confirmar retirada».
     if (get().retireStatus === "loading") return null;
@@ -189,7 +186,7 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
       }
 
       if (revision === retireRevision) {
-        set({ retireStatus: "success", retireDetails: "", lastRetired: investment });
+        set({ retireStatus: "success", retireDetails: "" });
       }
       return investment;
     } catch (error: unknown) {

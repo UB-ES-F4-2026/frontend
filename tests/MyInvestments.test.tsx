@@ -3,21 +3,24 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MyInvestmentsPage from "../src/pages/investments/MyInvestmentsPage";
-import { ApiError, fintechGet } from "../src/service/api";
+import { ApiError, fintechGet, fintechPost } from "../src/service/api";
 import {
   useInvestmentStore,
   type Investment,
   type InvestmentOpportunity,
   type Investments,
 } from "../src/store/useInvestmentStore";
+import { useWalletStore } from "../src/store/useWalletStore";
 
 // Pàgina i store reals; només simulem les crides a l'API.
 vi.mock("../src/service/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/service/api")>(),
   fintechGet: vi.fn(),
+  fintechPost: vi.fn(),
 }));
 
 const get = vi.mocked(fintechGet);
+const post = vi.mocked(fintechPost);
 
 const investment = (
   overrides: Partial<Omit<Investment, "opportunity">>,
@@ -88,6 +91,7 @@ const cards = () => screen.getAllByRole("article");
 beforeEach(() => {
   vi.resetAllMocks();
   useInvestmentStore.setState(useInvestmentStore.getInitialState(), true);
+  useWalletStore.setState(useWalletStore.getInitialState(), true);
   response = MOCKUP;
   get.mockImplementation(async (url: string) => {
     if (url !== "/me/commitments") throw new Error(`Petició inesperada: ${url}`);
@@ -274,5 +278,221 @@ describe("Mis inversiones: càrrega i errors", () => {
 
     await vi.waitFor(() => expect(useInvestmentStore.getState().status).toBe("error"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+// US03.2: dues aportacions separades a «Piso en Girona» (500,00 € i 1.000,00 €) que es poden retirar,
+// i tres que no: termini acabat, objectiu assolit i aportació inicial del promotor.
+const GIRONA_500 = investment({ id: 52, amount_cents: 50_000, created_at: "2026-11-26T10:00:00Z", can_retire: true }, {
+  target_amount_cents: 30_000_000,
+  committed_cents: 21_600_000,
+});
+const GIRONA_1000 = investment({ id: 51, amount_cents: 100_000, created_at: "2026-11-25T10:00:00Z", can_retire: true }, {
+  target_amount_cents: 30_000_000,
+  committed_cents: 21_600_000,
+});
+const EXPIRED = investment(
+  { id: 50, amount_cents: 25_000, created_at: "2026-10-01T10:00:00Z" },
+  { id: 8, title: "Local en Tarragona", funding_status: "expired", deadline: "2026-11-01T22:59:00Z" },
+);
+const INITIAL = investment(
+  { id: 49, amount_cents: 200_000, created_at: "2026-09-01T10:00:00Z" },
+  { id: 9, title: "Mi proyecto", is_public: false },
+);
+const RETIRABLE: Investments = {
+  summary: { total_committed_cents: 425_000, commitments_count: 5, in_funding_count: 3 },
+  commitments: [GIRONA_500, GIRONA_1000, EXPIRED, LLEIDA, INITIAL],
+};
+
+const retiredResponse = (committedCents: number) => ({
+  commitment: { id: 52, opportunity_id: 7, amount_cents: 50_000, retired_at: "2026-12-07T10:00:00Z" },
+  opportunity: { id: 7, target_amount_cents: 30_000_000, committed_cents: committedCents },
+  wallet: { available_cents: 100_000, committed_cents: 375_000, currency: "eur" },
+});
+
+// La confirmació s'anuncia com a estat (la ruta simulada també és un <output>, amb el mateix rol).
+const expectRetiredMessage = async () =>
+  expect((await screen.findByText("Compromiso retirado correctamente")).closest("[role=status]")).toBeInTheDocument();
+
+const retireButton = (card: HTMLElement) => within(card).queryByRole("button", { name: "Retirar compromiso" });
+
+// Obre el diàleg de l'aportació de 500,00 € a «Piso en Girona».
+const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+  const [card] = await screen.findAllByRole("article", { name: "Piso en Girona" });
+  await user.click(retireButton(card)!);
+  return screen.findByRole("dialog", { name: "Retirar compromiso" });
+};
+
+describe("Mis inversiones: retirar compromiso (US03.2)", () => {
+  beforeEach(() => {
+    response = RETIRABLE;
+  });
+
+  it("c1 · mostra «Retirar compromiso» a la targeta de cada aportació retirable, amb la resta de dades", async () => {
+    renderPage();
+    const [first, second] = await screen.findAllByRole("article", { name: "Piso en Girona" });
+
+    for (const card of [first, second]) {
+      expect(retireButton(card)).toBeInTheDocument();
+      expect(card).toHaveTextContent("Inmobiliaria");
+      expect(card).toHaveTextContent("En financiación");
+      expect(card).toHaveTextContent("216.000,00 € de 300.000,00 € · 72,0 %");
+      expect(within(card).getByText("Tu inversión")).toBeInTheDocument();
+    }
+    expect(first).toHaveTextContent(/Comprometida el 26 nov\.? 2026/);
+    expect(within(first).getByText("Tu inversión").nextElementSibling).toHaveTextContent("500,00 €");
+  });
+
+  it.each([
+    ["c6 · termini acabat", "Local en Tarragona"],
+    ["c7 · objectiu assolit", "Rehabilitación de edificio en Lleida"],
+    ["c8 · aportació inicial del promotor", "Mi proyecto"],
+  ])("%s: no mostra el botó", async (_, title) => {
+    renderPage();
+
+    const card = await screen.findByRole("article", { name: title });
+    expect(retireButton(card)).not.toBeInTheDocument();
+  });
+
+  it("c2 · el diàleg mostra l'oportunitat, l'import, l'avís i els botons", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDialog(user);
+
+    expect(within(dialog).getByText("Oportunidad").nextElementSibling).toHaveTextContent("Piso en Girona");
+    expect(within(dialog).getByText("Importe comprometido").nextElementSibling).toHaveTextContent("500,00 €");
+    expect(dialog).toHaveTextContent("El importe volverá a tu saldo disponible y dejarás de participar en esta inversión.");
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Confirmar retirada" })).toBeEnabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("c3 i c4 · confirmar retira només l'aportació de 500,00 € i actualitza el resum, la llista i el saldo", async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValueOnce(retiredResponse(21_550_000));
+    renderPage();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+
+    await expectRetiredMessage();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/commitments/52/retire");
+    expect(stat("Total comprometido")).toHaveTextContent("3.750,00 €");
+    expect(stat("Inversiones")).toHaveTextContent("4");
+    expect(stat("En financiación")).toHaveTextContent("2");
+    // L'aportació de 1.000,00 € continua compromesa, amb el capital i el progrés nous.
+    const [remaining] = screen.getAllByRole("article", { name: "Piso en Girona" });
+    expect(screen.getAllByRole("article", { name: "Piso en Girona" })).toHaveLength(1);
+    expect(within(remaining).getByText("Tu inversión").nextElementSibling).toHaveTextContent("1.000,00 €");
+    expect(remaining).toHaveTextContent("215.500,00 € de 300.000,00 €");
+    // «Mi saldo» mostrarà el saldo que ha retornat el backend.
+    expect(useWalletStore.getState().balance).toMatchObject({ available_cents: 100_000, committed_cents: 375_000 });
+  });
+
+  it("si es retira l'única aportació, es mostra l'estat buit amb el missatge de confirmació", async () => {
+    const user = userEvent.setup();
+    response = { summary: { total_committed_cents: 50_000, commitments_count: 1, in_funding_count: 1 }, commitments: [GIRONA_500] };
+    post.mockResolvedValueOnce(retiredResponse(21_550_000));
+    renderPage();
+
+    await user.click(within(await openDialog(user)).getByRole("button", { name: "Confirmar retirada" }));
+
+    await expectRetiredMessage();
+    expect(screen.getByText("Aún no has realizado ninguna inversión")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["«Cancelar»", async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) =>
+      user.click(within(dialog).getByRole("button", { name: "Cancelar" }))],
+    ["el botó de tancar", async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) =>
+      user.click(within(dialog).getByRole("button", { name: "Cerrar diálogo" }))],
+    ["la tecla Escape", async (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+  ])("c5 · tancar amb %s torna a la llista sense canviar res", async (_, dismiss) => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDialog(user);
+    await dismiss(user, dialog);
+
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.queryByText("Compromiso retirado correctamente")).not.toBeInTheDocument();
+    expect(stat("Total comprometido")).toHaveTextContent("4.250,00 €");
+    expect(screen.getAllByRole("article", { name: "Piso en Girona" })).toHaveLength(2);
+  });
+
+  it("c9 · si ja no es pot retirar, avisa, bloqueja la confirmació i la targeta perd el botó", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValueOnce(new ApiError("Commitment can no longer be retired", 409, null));
+    renderPage();
+
+    const dialog = await openDialog(user);
+    // El backend ja no la considera retirable: la llista es torna a llegir.
+    response = { ...RETIRABLE, commitments: RETIRABLE.commitments.map((item) => ({ ...item, can_retire: false })) };
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Este compromiso ya no se puede retirar.");
+    expect(within(dialog).getByRole("button", { name: "Confirmar retirada" })).toBeDisabled();
+    expect(stat("Total comprometido")).toHaveTextContent("4.250,00 €");
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    for (const card of screen.getAllByRole("article")) expect(retireButton(card)).not.toBeInTheDocument();
+  });
+
+  it("c10 · un error inesperat avisa, no canvia res i es pot tornar a confirmar", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValueOnce(new ApiError("Internal Server Error", 500, null)).mockResolvedValueOnce(retiredResponse(21_550_000));
+    renderPage();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("No se ha podido retirar el compromiso. Inténtalo de nuevo.");
+    expect(stat("Total comprometido")).toHaveTextContent("4.250,00 €");
+    expect(useWalletStore.getState().balance).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+    await expectRetiredMessage();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it("c12 · mentre es processa, la confirmació i el tancament queden bloquejats: una sola petició", async () => {
+    const user = userEvent.setup();
+    let resolve!: (value: unknown) => void;
+    post.mockReturnValueOnce(new Promise((res) => { resolve = res; }));
+    renderPage();
+
+    const dialog = await openDialog(user);
+    const confirm = within(dialog).getByRole("button", { name: "Confirmar retirada" });
+    await user.click(confirm);
+
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    expect(within(dialog).queryByRole("button", { name: "Cerrar diálogo" })).not.toBeInTheDocument();
+    await user.click(confirm);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Retirar compromiso" })).toBeInTheDocument();
+
+    resolve(retiredResponse(21_550_000));
+    await expectRetiredMessage();
+    expect(post).toHaveBeenCalledOnce();
+  });
+
+  it("tornar a obrir el diàleg amaga l'avís de la retirada anterior i no arrossega errors", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValueOnce(new ApiError("Internal Server Error", 500, null));
+    renderPage();
+
+    let dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+    await within(dialog).findByRole("alert");
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    dialog = await openDialog(user);
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
   });
 });
