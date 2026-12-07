@@ -14,6 +14,9 @@ export const SEEDED_PROMOTER = {
   password: E2E_PASSWORD,
   legalName: "Promotora Determinista E2E S.L.",
 };
+// Propietària de les oportunitats de `MUTABLE`. Té l'aportació inicial de
+// `MUTABLE.commitmentRetirement`, una oportunitat en finançament (US03.2 c8).
+export const SEEDED_FLOWS_PROMOTER = { email: "promotora.flujos.e2e@fintech.com", password: E2E_PASSWORD };
 
 // Cartera de només lectura de `promotora.e2e`.
 export const PORTFOLIO = {
@@ -33,4 +36,6 @@ export const MUTABLE = {
   equityInvestment: "Movilidad Eléctrica Garraf",
   realEstateTwins: "Ático Último Tramo",
   equityTwins: "Biotech Ronda Final",
+  // US03.2: s'hi compromet i es retira saldo. Té 1.000,00 € d'aportació inicial de la promotora.
+  commitmentRetirement: "Coliving Poble Sec",
 } as const;
