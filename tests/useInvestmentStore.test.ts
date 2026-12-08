@@ -142,6 +142,29 @@ describe("useInvestmentStore.retireCommitment", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("conserva les inversions completades a l’historial sense sumar-les al saldo reservat", async () => {
+    const completed = investment(
+      { id: 21, completed_at: "2026-12-08T10:00:00Z", amount_cents: 10_000, can_retire: false },
+      { id: 8, funding_status: "funded" },
+    );
+    const active = investment({ id: 22, completed_at: null, amount_cents: 5_000 });
+    loadList({
+      commitments: [completed, active],
+      summary: { total_committed_cents: 5_000, commitments_count: 2, in_funding_count: 1 },
+    });
+    post.mockResolvedValueOnce({
+      ...retired(active, 0),
+      wallet: { available_cents: 5_000, committed_cents: 0, currency: "eur" },
+    });
+
+    await useInvestmentStore.getState().retireCommitment(active);
+
+    expect(useInvestmentStore.getState().investments).toEqual({
+      commitments: [completed],
+      summary: { total_committed_cents: 0, commitments_count: 1, in_funding_count: 0 },
+    });
+  });
+
   it("ignora un segon clic mentre la retirada és en curs", async () => {
     loadList();
     const response = deferred<unknown>();
