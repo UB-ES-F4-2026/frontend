@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { ApiError, fintechGet, fintechPost, type RequestStatus } from "../service/api";
+import { getSessionRevision } from "./useAuthStore";
 import type { FundingStatus, OpportunityType } from "./useOpportunityStore";
 import { useWalletStore } from "./useWalletStore";
 
@@ -75,6 +76,15 @@ const toRetireError = (error: unknown): string => {
 const isCents = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
+// El resum es deriva de les aportacions vigents, com fa el backend a GET /api/me/commitments.
+// Recalcular-lo (en lloc de restar) evita descomptar dues vegades una aportació que una consulta
+// posterior a la retirada ja no incloïa.
+const summarize = (commitments: Investment[]): InvestmentsSummary => ({
+  total_committed_cents: commitments.reduce((total, item) => total + item.amount_cents, 0),
+  commitments_count: commitments.length,
+  in_funding_count: commitments.filter((item) => item.opportunity.funding_status === "in_funding").length,
+});
+
 // Només compta l'última consulta.
 let latestRequest = 0;
 // El mateix per a les retirades: una resposta que arriba després de tancar el diàleg es descarta.
@@ -133,12 +143,20 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
     // Evita retirar dues vegades amb un doble clic a «Confirmar retirada».
     if (get().retireStatus === "loading") return null;
     const revision = ++retireRevision;
+    // La retirada pertany a la sessió que la inicia: si mentrestant s'ha tancat o ha entrat un
+    // altre compte, la resposta no pot tocar el saldo ni les inversions de la sessió nova.
+    const session = getSessionRevision();
+    const sameSession = () => session === getSessionRevision();
     set({ retireStatus: "loading", retireDetails: "" });
     try {
       const { opportunity } = investment;
       const data = await fintechPost<RetireCommitmentResult>(
         `/opportunities/${opportunity.id}/commitments/${investment.id}/retire`,
       );
+      if (!sameSession()) {
+        if (revision === retireRevision) set({ retireStatus: "idle", retireDetails: "" });
+        return null;
+      }
       // El saldo i el capital ja han canviat al backend: s'apliquen encara que el diàleg s'hagi tancat.
       useWalletStore.getState().applyBalance(data?.wallet);
 
@@ -164,22 +182,7 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
                 }
               : item,
           );
-        const { summary } = current;
-        set({
-          status: "success",
-          details: "",
-          investments: {
-            summary: {
-              total_committed_cents: Math.max(0, summary.total_committed_cents - investment.amount_cents),
-              commitments_count: Math.max(0, summary.commitments_count - 1),
-              in_funding_count:
-                opportunity.funding_status === "in_funding"
-                  ? Math.max(0, summary.in_funding_count - 1)
-                  : summary.in_funding_count,
-            },
-            commitments,
-          },
-        });
+        set({ status: "success", details: "", investments: { summary: summarize(commitments), commitments } });
       } else {
         // Resposta inesperada o llista no carregada: la retirada s'ha fet, es torna a llegir.
         void get().fetchInvestments();
@@ -190,6 +193,10 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
       }
       return investment;
     } catch (error: unknown) {
+      if (!sameSession()) {
+        if (revision === retireRevision) set({ retireStatus: "idle", retireDetails: "" });
+        return null;
+      }
       if (revision === retireRevision) {
         set({ retireStatus: "error", retireDetails: toRetireError(error) });
       }

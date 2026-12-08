@@ -9,6 +9,7 @@ import {
   type InvestmentOpportunity,
   type Investments,
 } from "../src/store/useInvestmentStore";
+import { useAuthStore } from "../src/store/useAuthStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
 // Conservem ApiError real, però cap test arriba a la xarxa.
@@ -79,6 +80,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   useInvestmentStore.setState(useInvestmentStore.getInitialState(), true);
   useWalletStore.setState(useWalletStore.getInitialState(), true);
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
   // Els errors 404/409 refresquen la llista; per defecte la consulta no respon.
   get.mockReturnValue(new Promise(() => {}));
 });
@@ -165,6 +167,70 @@ describe("useInvestmentStore.retireCommitment", () => {
     await refresh;
 
     expect(useInvestmentStore.getState().investments?.commitments.map((item) => item.id)).toEqual([11, 10]);
+  });
+
+  it("una llista ja actualitzada abans de la resposta no descompta dues vegades l'aportació", async () => {
+    // Dues aportacions de 50 € i 100 € a oportunitats diferents.
+    const FIFTY = investment({ id: 21, amount_cents: 5_000 });
+    const HUNDRED = investment({ id: 22, amount_cents: 10_000 }, { id: 8, title: "Local en Reus" });
+    loadList({
+      summary: { total_committed_cents: 15_000, commitments_count: 2, in_funding_count: 2 },
+      commitments: [FIFTY, HUNDRED],
+    });
+    const response = deferred<unknown>();
+    post.mockReturnValueOnce(response.promise);
+    const afterRetirement: Investments = {
+      summary: { total_committed_cents: 10_000, commitments_count: 1, in_funding_count: 1 },
+      commitments: [HUNDRED],
+    };
+    get.mockResolvedValueOnce(afterRetirement);
+
+    const pending = useInvestmentStore.getState().retireCommitment(FIFTY);
+    // Es torna a «Mis inversiones»: el backend ja ha retirat l'aportació i la llista arriba primer.
+    await useInvestmentStore.getState().fetchInvestments();
+    response.resolve(retired(FIFTY, 21_595_000));
+    await pending;
+
+    expect(useInvestmentStore.getState().investments).toEqual(afterRetirement);
+  });
+
+  it.each([
+    ["l'èxit", (response: ReturnType<typeof deferred<unknown>>) => response.resolve(retired(GIRONA_500, 21_550_000))],
+    ["un 409", (response: ReturnType<typeof deferred<unknown>>) => response.reject(new ApiError("conflict", 409, null))],
+  ])("%s d'una retirada del compte anterior no toca el saldo ni les inversions del compte nou", async (_, settle) => {
+    // El compte A inicia la retirada.
+    useAuthStore.setState({ active_account: { id: 1, email: "a@example.com", created_at: "2026-01-01T00:00:00Z" } });
+    loadList();
+    const response = deferred<unknown>();
+    post.mockReturnValueOnce(response.promise);
+    const pending = useInvestmentStore.getState().retireCommitment(GIRONA_500);
+
+    // El compte B entra i carrega les seves dades.
+    const accountB = { id: 2, email: "b@example.com", created_at: "2026-01-01T00:00:00Z" };
+    const listB: Investments = {
+      summary: { total_committed_cents: 100_000, commitments_count: 1, in_funding_count: 1 },
+      commitments: [BIOPACK],
+    };
+    const walletB = { available_cents: 900_000, committed_cents: 100_000, currency: "eur" as const };
+    post.mockResolvedValueOnce(accountB);
+    await useAuthStore.getState().login({ email: accountB.email, password: "contrasenya" });
+    get.mockResolvedValueOnce(listB).mockResolvedValueOnce(walletB);
+    await useInvestmentStore.getState().fetchInvestments();
+    await useWalletStore.getState().fetchBalance();
+
+    // Arriba la resposta d'A.
+    settle(response);
+    await expect(pending).resolves.toBeNull();
+
+    expect(useInvestmentStore.getState()).toMatchObject({
+      status: "success",
+      investments: listB,
+      retireStatus: "idle",
+      retireDetails: "",
+    });
+    expect(useWalletStore.getState()).toMatchObject({ status: "success", balance: walletB });
+    // Cap consulta més enllà de les de B.
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it("amb una resposta incompleta torna a llegir la llista", async () => {
