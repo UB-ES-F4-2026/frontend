@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { ApiError, fintechGet, fintechPost, type RequestStatus } from "../service/api";
+import { ApiError, fintechGet, fintechPost, notifySessionExpired, type RequestStatus } from "../service/api";
 import { getSessionRevision } from "./useAuthStore";
 import type { FundingStatus, OpportunityType } from "./useOpportunityStore";
 import { useWalletStore } from "./useWalletStore";
@@ -150,8 +150,11 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
     set({ retireStatus: "loading", retireDetails: "" });
     try {
       const { opportunity } = investment;
+      // El client no avisa SessionManager d'un 401: el 401 d'una sessió anterior tancaria la nova.
       const data = await fintechPost<RetireCommitmentResult>(
         `/opportunities/${opportunity.id}/commitments/${investment.id}/retire`,
+        undefined,
+        { skipSessionRedirect: true },
       );
       if (!sameSession()) {
         if (revision === retireRevision) set({ retireStatus: "idle", retireDetails: "" });
@@ -200,6 +203,8 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
       if (revision === retireRevision) {
         set({ retireStatus: "error", retireDetails: toRetireError(error) });
       }
+      // La sessió que ha fet la retirada és l'actual i ha caducat: com qualsevol altra petició.
+      if (error instanceof ApiError && error.status === 401) notifySessionExpired();
       // La llista ja no reflecteix l'estat real: es torna a llegir perquè l'aportació deixi
       // de mostrar el botó. El saldo i el capital no han canviat.
       if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {

@@ -378,7 +378,7 @@ describe("Mis inversiones: retirar compromiso (US03.2)", () => {
 
     await expectRetiredMessage();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/commitments/52/retire");
+    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/commitments/52/retire", undefined, { skipSessionRedirect: true });
     expect(stat("Total comprometido")).toHaveTextContent("3.750,00 €");
     expect(stat("Inversiones")).toHaveTextContent("4");
     expect(stat("En financiación")).toHaveTextContent("2");

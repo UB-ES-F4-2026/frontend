@@ -1,8 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../src/app/App";
+import SessionManager from "../src/components/SessionManager";
 import MyInvestmentsPage from "../src/pages/investments/MyInvestmentsPage";
+import { useAuthStore } from "../src/store/useAuthStore";
 import { useInvestmentStore } from "../src/store/useInvestmentStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
@@ -34,6 +37,7 @@ const jsonResponse = (body: unknown, status = 200) => new Response(JSON.stringif
 });
 
 beforeEach(() => {
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
   useInvestmentStore.setState(useInvestmentStore.getInitialState(), true);
   useWalletStore.setState(useWalletStore.getInitialState(), true);
   fetchMock.mockReset();
@@ -183,5 +187,109 @@ describe("Mis inversiones: retirar compromiso (US03.2) con el cliente HTTP real"
     await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Retirar compromiso" })).not.toBeInTheDocument());
     expect(stat("Total comprometido")).toHaveTextContent("1.500,00 €");
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/me/commitments")).toHaveLength(2);
+  });
+});
+
+// Tota l'aplicació, com a src/main.tsx (SessionManager + App), amb un router de memòria que permet
+// tornar enrere com el botó del navegador: és l'única sortida mentre el diàleg processa la retirada.
+describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la inició (US03.2)", () => {
+  const accountA = { id: 1, email: "ada@example.com", first_name: "Ada", last_name: "Lovelace", phone: "+34612345678", created_at: "2026-11-09T12:00:00Z", is_promoter: false };
+  const accountB = { ...accountA, id: 2, email: "grace@example.com", first_name: "Grace", last_name: "Hopper" };
+  // B té una sola aportació, a una altra oportunitat.
+  const investmentsB = {
+    summary: { total_committed_cents: 30_000, commitments_count: 1, in_funding_count: 1 },
+    commitments: [{
+      ...investments.commitments[0],
+      id: 31,
+      amount_cents: 30_000,
+      opportunity: { ...investments.commitments[0].opportunity, id: 44, title: "Expansión de BioPack", type: "equity" },
+    }],
+  };
+  const unauthorized = () => jsonResponse({ detail: "Invalid or missing session" }, 401);
+
+  // Rutes que el backend respondria; cada GET de la llista respon el compte que té la sessió.
+  const serve = (retire: () => Promise<Response>) => fetchMock.mockImplementation((url: string, init: RequestInit) => {
+    const session = () => useAuthStore.getState().active_account;
+    switch (`${init.method} ${url}`) {
+      case "GET /api/auth/me": return Promise.resolve(jsonResponse(accountA));
+      case "GET /api/me/commitments": return Promise.resolve(jsonResponse(session()?.id === 2 ? investmentsB : twoCommitments));
+      case `POST ${RETIRE_URL}`: return retire();
+      case "POST /api/auth/logout": return Promise.resolve(new Response(null, { status: 204 }));
+      case "POST /api/auth/login": return Promise.resolve(jsonResponse(accountB));
+      default: return Promise.reject(new Error(`Petició inesperada: ${init.method} ${url}`));
+    }
+  });
+  const requests = () => fetchMock.mock.calls.map(([url, init]) => `${(init as RequestInit).method} ${url}`);
+
+  const renderApp = () => {
+    const router = createMemoryRouter(
+      [{ path: "*", element: <><SessionManager /><App /></> }],
+      { initialEntries: ["/", "/my-investments"], initialIndex: 1 },
+    );
+    render(<RouterProvider router={router} />);
+    return { router, user: userEvent.setup({ delay: null }), nav: screen.getByRole("navigation", { name: "Navegación principal" }) };
+  };
+  const investmentsHeading = () => screen.findByRole("heading", { level: 1, name: "Mis inversiones" });
+  const loginHeading = () => screen.findByRole("heading", { level: 1, name: "Iniciar sesión" });
+
+  beforeEach(() => {
+    // reset() també invalida les respostes de saldo tardanes d'un test anterior.
+    useWalletStore.getState().reset();
+  });
+
+  it("si A inicia la retirada y B entra antes del 401 de A, B continúa autenticado en la misma pantalla", async () => {
+    let respond!: (response: Response) => void;
+    serve(() => new Promise((resolve) => { respond = resolve; }));
+    const { router, user, nav } = renderApp();
+
+    // A confirma la retirada; el diàleg queda bloquejat mentre es processa.
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+    expect(within(dialog).getByRole("button", { name: "Confirmar retirada" })).toBeDisabled();
+
+    // A torna enrere amb el navegador, tanca la sessió i entra B, que obre «Mis inversiones».
+    await act(async () => { await router.navigate(-1); });
+    await user.click(within(nav).getByRole("button", { name: "Cerrar sesión" }));
+    expect(await loginHeading()).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Correo electrónico"), accountB.email);
+    await user.type(screen.getByLabelText("Contraseña"), "Password1");
+    await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    await screen.findByRole("heading", { level: 1, name: /Encuentra tu próxima/ });
+    await user.click(within(nav).getByRole("link", { name: "Mis inversiones" }));
+    expect(await screen.findByRole("article", { name: "Expansión de BioPack" })).toBeInTheDocument();
+
+    // Arriba el 401 de la retirada d'A, que ja no té sessió.
+    await act(async () => { respond(unauthorized()); });
+
+    expect(await investmentsHeading()).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Expansión de BioPack" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Piso en Girona" })).not.toBeInTheDocument();
+    expect(stat("Total comprometido")).toHaveTextContent("300,00 €");
+    expect(within(nav).getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { level: 1, name: "Iniciar sesión" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(useAuthStore.getState().active_account?.id).toBe(2);
+    expect(requests()).toEqual([
+      "GET /api/auth/me", "GET /api/me/commitments", `POST ${RETIRE_URL}`,
+      "POST /api/auth/logout", "POST /api/auth/login", "GET /api/me/commitments",
+    ]);
+  });
+
+  it("si la sesión sigue siendo la de A, el 401 de su retirada lleva al login", async () => {
+    serve(() => Promise.resolve(unauthorized()));
+    const { user, nav } = renderApp();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
+
+    expect(await loginHeading()).toBeInTheDocument();
+    expect(useAuthStore.getState().active_account).toBeNull();
+    expect(within(nav).queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Ni l'error de la retirada ni cap import de la pàgina abandonada.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryAllByText(/€/)).toHaveLength(0);
+    // SessionManager neteja la sessió sense cridar logout.
+    expect(requests()).toEqual(["GET /api/auth/me", "GET /api/me/commitments", `POST ${RETIRE_URL}`]);
   });
 });

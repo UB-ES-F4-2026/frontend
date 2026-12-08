@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fintechGet, fintechPost } from "../src/service/api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, fintechGet, fintechPost, SESSION_EXPIRED } from "../src/service/api";
 import {
   INVESTMENTS_ERROR,
   RETIRE_ERROR,
@@ -117,7 +117,8 @@ describe("useInvestmentStore.retireCommitment", () => {
 
     const pending = useInvestmentStore.getState().retireCommitment(GIRONA_500);
 
-    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/commitments/12/retire");
+    // El client no avisa d'un 401: ho decideix el store segons la sessió.
+    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/commitments/12/retire", undefined, { skipSessionRedirect: true });
     expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "loading", retireDetails: "" });
     response.resolve(retired(GIRONA_500, 21_550_000));
     await expect(pending).resolves.toEqual(GIRONA_500);
@@ -280,13 +281,37 @@ describe("useInvestmentStore.retireCommitment", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("amb la sessió caducada no mostra cap missatge", async () => {
-    loadList();
-    post.mockRejectedValueOnce(new ApiError("unauthorized", 401, null));
+  describe("un 401", () => {
+    const expired = vi.fn();
+    beforeEach(() => window.addEventListener(SESSION_EXPIRED, expired));
+    afterEach(() => window.removeEventListener(SESSION_EXPIRED, expired));
 
-    await useInvestmentStore.getState().retireCommitment(GIRONA_500);
+    it("de la sessió actual avisa que ha caducat, sense cap missatge", async () => {
+      loadList();
+      post.mockRejectedValueOnce(new ApiError("unauthorized", 401, null));
 
-    expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "error", retireDetails: "" });
+      await useInvestmentStore.getState().retireCommitment(GIRONA_500);
+
+      expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "error", retireDetails: "" });
+      expect(expired).toHaveBeenCalledOnce();
+    });
+
+    it("d'una sessió anterior no tanca la sessió actual", async () => {
+      loadList();
+      const response = deferred<unknown>();
+      post.mockReturnValueOnce(response.promise);
+      const pending = useInvestmentStore.getState().retireCommitment(GIRONA_500);
+
+      // Entra un altre compte abans que arribi la resposta.
+      post.mockResolvedValueOnce({ id: 2, email: "b@example.com", created_at: "2026-01-01T00:00:00Z" });
+      await useAuthStore.getState().login({ email: "b@example.com", password: "contrasenya" });
+      response.reject(new ApiError("unauthorized", 401, null));
+      await expect(pending).resolves.toBeNull();
+
+      expect(expired).not.toHaveBeenCalled();
+      expect(useAuthStore.getState().active_account?.id).toBe(2);
+      expect(useInvestmentStore.getState()).toMatchObject({ retireStatus: "idle", retireDetails: "" });
+    });
   });
 
   it("després d'un error es pot tornar a intentar", async () => {
