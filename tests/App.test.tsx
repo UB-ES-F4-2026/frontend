@@ -32,6 +32,12 @@ vi.mock("../src/pages/wallet/MyWalletPage", () => ({
 vi.mock("../src/pages/investments/MyInvestmentsPage", () => ({
   default: () => <h1>Pàgina simulada: inversions</h1>,
 }));
+vi.mock("../src/pages/my-data/MyDataPage", () => ({
+  default: () => <h1>Pàgina simulada: mis datos</h1>,
+}));
+vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
+  default: () => <h1>Pàgina simulada: guardades</h1>,
+}));
 vi.mock("../src/pages/wallet/WalletDepositPage", () => ({
   default: () => <h1>Pàgina simulada: ingrés</h1>,
 }));
@@ -216,8 +222,10 @@ describe("«Mi espacio» (US01.10)", () => {
   const tabBar = () => screen.queryByRole("navigation", { name: "Secciones de Mi espacio" });
 
   it.each([
+    ["/my-data", "Pàgina simulada: mis datos"],
     ["/my-balance", "Pàgina simulada: saldo"],
     ["/my-investments", "Pàgina simulada: inversions"],
+    ["/saved-opportunities", "Pàgina simulada: guardades"],
     ["/my-opportunities", "Pàgina simulada: mis oportunidades"],
   ])("a %s mostra el títol i la barra de pestanyes sobre la secció, dins de main", (path, heading) => {
     useAuthStore.setState({ active_account: promoter, sessionChecked: true });
@@ -250,7 +258,7 @@ describe("«Mi espacio» (US01.10)", () => {
     expect(screen.getByRole("heading", { name: "Sección solo para entidades promotoras" })).toBeInTheDocument();
   });
 
-  it.each(["/my-balance", "/my-investments", "/my-opportunities"])(
+  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities", "/my-opportunities"])(
     "porta el visitant que obre %s al login sense mostrar res de «Mi espacio»",
     async (path) => {
       useAuthStore.setState({ sessionChecked: true });

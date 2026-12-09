@@ -72,9 +72,11 @@ const logIn = async (user: ReturnType<typeof userEvent.setup>, email: string) =>
   await screen.findByRole("heading", { level: 1, name: /Encuentra tu próxima/ });
 };
 const mySpaceTabs = () => within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" }));
-// Com ho fa l'usuari: «Mi espacio» a la capçalera, que s'obre a «Mi saldo».
+// Com ho fa l'usuari: «Mi espacio» a la capçalera, que s'obre a «Mis datos», i la pestanya «Mi saldo».
 const openMyBalance = async (user: ReturnType<typeof userEvent.setup>, nav: HTMLElement) => {
   await user.click(within(nav).getByRole("link", { name: "Mi espacio" }));
+  expect(mySpaceTabs().getByRole("link", { name: "Mis datos" })).toHaveAttribute("aria-current", "page");
+  await user.click(mySpaceTabs().getByRole("link", { name: "Mi saldo" }));
   expect(mySpaceTabs().getByRole("link", { name: "Mi saldo" })).toHaveAttribute("aria-current", "page");
 };
 
@@ -104,8 +106,8 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
   });
 
   it.each([
-    "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
-    "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
+    "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
+    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
   ])("un visitant a %s acaba al login sense demanar cap dada privada", async (path) => {
     serve({ "GET /api/auth/me": NO_SESSION });
     const { nav } = renderApp(path);

@@ -8,7 +8,7 @@ import { useAuthStore } from "../src/store/useAuthStore";
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
 const promoter = { ...investor, id: 2, email: "promotora@example.com", is_promoter: true };
 
-const INVESTOR_TABS = ["Mi saldo", "Mis inversiones"];
+const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas"];
 const PROMOTER_TABS = [...INVESTOR_TABS, "Mis oportunidades"];
 
 function CurrentPath() {
@@ -16,13 +16,15 @@ function CurrentPath() {
 }
 
 // Layout real amb seccions simulades: aquí només es prova la barra i la navegació.
-function renderMySpace(path = "/my-balance") {
+function renderMySpace(path = "/my-data") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<MySpaceLayout />}>
+          <Route path="/my-data" element={<h2>Sección simulada: datos</h2>} />
           <Route path="/my-balance" element={<h2>Sección simulada: saldo</h2>} />
           <Route path="/my-investments" element={<h2>Sección simulada: inversiones</h2>} />
+          <Route path="/saved-opportunities" element={<h2>Sección simulada: guardadas</h2>} />
           <Route path="/my-opportunities" element={<h2>Sección simulada: oportunidades</h2>} />
         </Route>
       </Routes>
@@ -40,7 +42,7 @@ beforeEach(() => {
 });
 
 describe("Mi espacio: títol (US01.10 c1)", () => {
-  it.each(["/my-balance", "/my-investments"])("a %s mostra el títol «Mi espacio» i el subtítol sobre la secció", (path) => {
+  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities"])("a %s mostra el títol «Mi espacio» i el subtítol sobre la secció", (path) => {
     renderMySpace(path);
 
     expect(screen.getByRole("heading", { level: 1, name: "Mi espacio" })).toBeInTheDocument();
@@ -51,8 +53,10 @@ describe("Mi espacio: títol (US01.10 c1)", () => {
 
 describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
   it.each([
+    ["Mis datos", "/my-data"],
     ["Mi saldo", "/my-balance"],
     ["Mis inversiones", "/my-investments"],
+    ["Oportunidades guardadas", "/saved-opportunities"],
   ])("la pestanya «%s» apunta a %s", (name, href) => {
     renderMySpace();
 
@@ -60,8 +64,10 @@ describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
   });
 
   it.each([
+    ["/my-data", "Mis datos"],
     ["/my-balance", "Mi saldo"],
     ["/my-investments", "Mis inversiones"],
+    ["/saved-opportunities", "Oportunidades guardadas"],
   ])("a %s només «%s» és activa i porta el subratllat groc", (path, label) => {
     renderMySpace(path);
     const active = tabBar().getByRole("link", { name: label });
@@ -77,11 +83,13 @@ describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
 
   it("en seleccionar cada pestanya obre la secció i la barra continua visible", async () => {
     const user = userEvent.setup();
-    renderMySpace("/my-balance");
+    renderMySpace("/my-data");
 
     for (const [tab, path, section] of [
-      ["Mis inversiones", "/my-investments", "Sección simulada: inversiones"],
       ["Mi saldo", "/my-balance", "Sección simulada: saldo"],
+      ["Mis inversiones", "/my-investments", "Sección simulada: inversiones"],
+      ["Oportunidades guardadas", "/saved-opportunities", "Sección simulada: guardadas"],
+      ["Mis datos", "/my-data", "Sección simulada: datos"],
     ]) {
       await user.click(tabBar().getByRole("link", { name: tab }));
 

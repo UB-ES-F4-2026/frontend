@@ -87,7 +87,7 @@ describe("Header", () => {
 describe("Header: accés a «Mi espacio» (US01.10)", () => {
   const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
   const promoter = { ...investor, id: 2, is_promoter: true };
-  const SECTIONS = ["Mi saldo", "Mis inversiones", "Mis oportunidades"];
+  const SECTIONS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Mis oportunidades"];
 
   it("no l’ofereix als visitants", () => {
     renderHeader();
@@ -102,8 +102,8 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
     act(() => useAuthStore.setState({ active_account: account }));
 
     const link = navigation().getByRole("link", { name: "Mi espacio" });
-    // De moment «Mi espacio» s'obre a la seva primera secció, «Mi saldo».
-    expect(link).toHaveAttribute("href", "/my-balance");
+    // «Mi espacio» s'obre a la seva primera secció, «Mis datos».
+    expect(link).toHaveAttribute("href", "/my-data");
     // Fora del bloc ocult en mòbil: ha de ser accessible a qualsevol amplada.
     expect(link.closest(".hidden")).toBeNull();
     expect(link.nextElementSibling).toBe(navigation().getByRole("button", { name: "Cerrar sesión" }));
@@ -112,20 +112,20 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
     }
   });
 
-  it("navega a «Mi saldo» i queda actiu", async () => {
+  it("navega a «Mis datos» i queda actiu", async () => {
     renderHeader();
     act(() => useAuthStore.setState({ active_account: investor }));
     const link = navigation().getByRole("link", { name: "Mi espacio" });
     expect(link).not.toHaveAttribute("aria-current");
 
     await userEvent.setup().click(link);
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-balance$/);
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-data$/);
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
   it.each([
-    "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
-    "/my-opportunities", "/my-opportunities/new/equity",
+    "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
+    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/equity",
   ])("a %s només està actiu «Mi espacio»", (path) => {
     useAuthStore.setState({ active_account: promoter });
     renderHeader(path);

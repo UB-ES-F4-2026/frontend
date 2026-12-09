@@ -17,6 +17,8 @@ import MyOpportunitiesPage from "../pages/my-opportunities/MyOpportunitiesPage";
 import MyInvestmentsPage from "../pages/investments/MyInvestmentsPage";
 import CreateOpportunityPage from "../pages/my-opportunities/create/CreateOpportunityPage";
 import MySpaceLayout from "../pages/my-space/MySpaceLayout";
+import MyDataPage from "../pages/my-data/MyDataPage";
+import SavedOpportunitiesPage from "../pages/saved-opportunities/SavedOpportunitiesPage";
 
 import { useAuthStore } from "../store/useAuthStore";
 
@@ -38,8 +40,10 @@ export default function App() {
           <Route path="/opportunities/equity/:id" element={<BusinessDetail />} />
           {/* «Mi espacio» (US01.10): les seccions personals comparteixen títol i barra de pestanyes. */}
           <Route element={<RequireAuth><MySpaceLayout /></RequireAuth>}>
+            <Route path="/my-data" element={<MyDataPage />} />
             <Route path="/my-balance" element={<MyWalletPage />} />
             <Route path="/my-investments" element={<MyInvestmentsPage />} />
+            <Route path="/saved-opportunities" element={<SavedOpportunitiesPage />} />
             <Route path="/my-opportunities" element={<RequireAuth promoter><MyOpportunitiesPage /></RequireAuth>} />
           </Route>
           {/* Els fluxos que pengen d'una secció queden fora de la barra: són pantalles enfocades. */}
