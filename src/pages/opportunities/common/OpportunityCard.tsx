@@ -5,6 +5,7 @@ import { useAuthStore } from "../../../store/useAuthStore";
 import { useState } from "react";
 import LoginToViewDetailModal from "../dialogs/LoginToViewDetailModal";
 import SaveOpportunityButton from "./SaveOpportunityButton";
+import { FUNDING_STATUS_LABELS } from "./opportunityStatus";
 
 const eur = new Intl.NumberFormat("es-ES", {
   style: "currency",
@@ -109,9 +110,17 @@ const OpportunityCard = ({opportunity} : OpportunityCardProps) => {
                             </span>
                         </div>
                     </div>
-                    <p className="shrink-0 whitespace-nowrap text-xs text-muted">
-                        {daysLeft(opportunity.deadline)} días restantes
-                    </p>
+                    {/* Una oportunitat guardada que ja no admet aportacions mostra el seu estat en lloc del
+                        termini, perquè no sembli disponible per invertir (al catàleg totes ho estan). */}
+                    {opportunity.funding_status && opportunity.funding_status !== "in_funding" ? (
+                        <p className="shrink-0 whitespace-nowrap text-xs font-semibold text-muted">
+                            {FUNDING_STATUS_LABELS[opportunity.funding_status]}
+                        </p>
+                    ) : (
+                        <p className="shrink-0 whitespace-nowrap text-xs text-muted">
+                            {daysLeft(opportunity.deadline)} días restantes
+                        </p>
+                    )}
                 </Card.Footer>
             </Card>
             {showLoginAlert && (
