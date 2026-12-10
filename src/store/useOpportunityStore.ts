@@ -28,6 +28,8 @@ export interface Opportunity {
   updated_at: string;
   // Si l'usuari amb sessió l'ha guardada (US02.4). El backend l'envia sempre; sense sessió és false.
   saved?: boolean;
+  // Estat vigent calculat pel backend: a «Oportunidades guardadas» n'hi pot haver que ja no estan en finançament.
+  funding_status?: FundingStatus;
 }
 
 export interface OpportunityImage {
@@ -330,6 +332,11 @@ const readDetailSilently = async <T extends { id: number }>(id: number): Promise
   }
 };
 
+export const SAVED_OPPORTUNITIES_ERROR = "No se han podido cargar tus oportunidades guardadas.";
+
+// Només compta l'última consulta d'«Oportunidades guardadas» (cerques i filtres seguits).
+let latestSavedRequest = 0;
+
 // Missatges del marcador «Guardar» (US02.4).
 export const SAVE_ERRORS = {
   not_available: "Esta oportunidad ya no se puede guardar.",
@@ -343,6 +350,11 @@ interface OpportunityState {
   opportunities: Opportunity[];
   // `type` null (o absent): totes les oportunitats, sense filtrar per tipus d'actiu.
   fetchOpportunities: (term?: string | null, type?: OpportunityType | null) => Promise<void>;
+  // «Oportunidades guardadas» (US02.4): llista a part perquè no substitueixi la del catàleg.
+  savedStatus: RequestStatus;
+  savedDetails: string;
+  savedOpportunities: Opportunity[];
+  fetchSavedOpportunities: (term?: string | null, type?: OpportunityType | null) => Promise<void>;
   detailStatus: RequestStatus;
   detailId: number | null;
   detailDetails: string;
@@ -404,6 +416,27 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
             set({ status: "success", details: "", opportunities: data });
         } catch (error : unknown) {
             set({ status: "error", details: toErrorMessage(error), opportunities: [] });
+        }
+    },
+    savedStatus: "loading",
+    savedDetails: "",
+    savedOpportunities: [],
+    fetchSavedOpportunities: async (term?: string | null, type?: OpportunityType | null) => {
+        const requestId = ++latestSavedRequest;
+        set({ savedStatus: "loading", savedDetails: "" });
+        try {
+            // Mateixos criteris de cerca i filtre que el catàleg (EP02.3), només entre les guardades.
+            const data = await fintechGet<Opportunity[]>("/opportunities", {
+                params: { saved_only: true, name: term, type },
+                signal: AbortSignal.timeout(5000),
+            });
+            if (requestId !== latestSavedRequest) return;
+            set({ savedStatus: "success", savedDetails: "", savedOpportunities: data });
+        } catch (error: unknown) {
+            if (requestId !== latestSavedRequest) return;
+            // Amb la sessió caducada, SessionManager ja porta al login.
+            const details = error instanceof ApiError && error.status === 401 ? "" : SAVED_OPPORTUNITIES_ERROR;
+            set({ savedStatus: "error", savedDetails: details, savedOpportunities: [] });
         }
     },
     detailStatus: "loading",
@@ -520,9 +553,13 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
         try {
             if (saved) await fintechPut(`/opportunities/${id}/saved`);
             else await fintechDel(`/opportunities/${id}/saved`);
-            // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat.
+            // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat, i
+            // una oportunitat que es deixa de guardar surt de «Oportunidades guardadas».
             set((state) => ({
                 opportunities: state.opportunities.map((item) => (item.id === id ? { ...item, saved } : item)),
+                savedOpportunities: saved
+                    ? state.savedOpportunities
+                    : state.savedOpportunities.filter((item) => item.id !== id),
                 realEstateOpportunity: state.realEstateOpportunity?.id === id
                     ? { ...state.realEstateOpportunity, saved }
                     : state.realEstateOpportunity,
