@@ -453,3 +453,12 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 | c7 | Sí | **Parcial** · `CreateOpportunity.test.tsx` › resumeix l'empresa i la participació i envia l'oportunitat amb l'ap… (+2) | **Parcial** · `CreateOpportunity.integration.test.tsx` › una oportunidad empresarial envía 'business' y no 'real_estate', si… (+2) | **Completa** · `create-business-opportunity.flow.ts` › US06.1.2 c7 · «Revisión» resume la empresa y la participación, y al… (+2) |
 | c8 | Sí | **Parcial** · `CreateOpportunity.test.tsx` › resumeix l'empresa i la participació i envia l'oportunitat amb l'ap… (+1) | **Completa** · `test_opportunities.py` › test_business_initial_contribution_reserves_funds_with_the_new_oppo… (+2) | **Completa** · `create-business-opportunity.flow.ts` › US06.1.2 c8 · La aportación inicial queda reservada: 5.000,00 € y 1… (+1) |
 | c9 | Sí | **Completa** · `CreateOpportunity.test.tsx` › «Volver a mis oportunidades» també demana confirmació abans de sortir (+1) | — | **Parcial** · `create-real-estate-opportunity.flow.ts` › US06.1.1 c8 · «Cancelar» y «Volver a mis oportunidades» piden confi… (+1) |
+
+## Notificacions
+
+| Història | Criteris | Funcional | Integració | Unitària |
+|---|---|---|---|---|
+| US05.3 | c1, c6 · accés i estat buit | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c3, c4, c7 · ordre, dades i no llegides | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c8–c10 · lectura persistent i reobertura | `notifications.flow` | F `Notifications.integration` | F `useNotificationStore` |
+| | c5 · privacitat; accés sense sessió | `notifications.flow` | F `PrivateRoutes.integration` | F `Notifications` |
