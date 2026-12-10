@@ -7,6 +7,7 @@ import {
   INVALID_AMOUNT_MESSAGE,
   type CommitmentNoun,
 } from "../pages/opportunities/dialogs/contributionAmount";
+import { useAuthStore } from "./useAuthStore";
 import { useWalletStore } from "./useWalletStore";
 
 export type OpportunityType = "real_estate" | "equity";
@@ -337,6 +338,23 @@ export const SAVED_OPPORTUNITIES_ERROR = "No se han podido cargar tus oportunida
 // Només compta l'última consulta d'«Oportunidades guardadas» (cerques i filtres seguits).
 let latestSavedRequest = 0;
 
+// Cada lectura conserva només els canvis de marcador confirmats mentre espera la resposta.
+type MergeBookmark = <T extends { id: number }>(item: T) => T;
+const pendingBookmarkReads = new Set<Map<number, boolean>>();
+
+async function withBookmarkChanges(read: (mergeBookmark: MergeBookmark) => Promise<void>) {
+  const changes = new Map<number, boolean>();
+  pendingBookmarkReads.add(changes);
+  try {
+    await read((item) => {
+      const saved = changes.get(item.id);
+      return saved === undefined ? item : { ...item, saved };
+    });
+  } finally {
+    pendingBookmarkReads.delete(changes);
+  }
+}
+
 // Missatges del marcador «Guardar» (US02.4).
 export const SAVE_ERRORS = {
   not_available: "Esta oportunidad ya no se puede guardar.",
@@ -402,7 +420,7 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
     details: "",
     opportunities: [],
     searchedOpportunities: [],
-    fetchOpportunities: async (term?: string | null, type?: OpportunityType | null) => {
+    fetchOpportunities: (term?: string | null, type?: OpportunityType | null) => withBookmarkChanges(async (mergeBookmark) => {
         set({ status: "loading", details: "" });
         try {
             // buildUrl omet els paràmetres null o undefined: sense tipus no s'envia `type`.
@@ -413,11 +431,11 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
                 },
                 signal: AbortSignal.timeout(5000)
             });
-            set({ status: "success", details: "", opportunities: data });
+            set({ status: "success", details: "", opportunities: data.map(mergeBookmark) });
         } catch (error : unknown) {
             set({ status: "error", details: toErrorMessage(error), opportunities: [] });
         }
-    },
+    }),
     savedStatus: "loading",
     savedDetails: "",
     savedOpportunities: [],
@@ -443,7 +461,7 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
     detailId: null,
     detailDetails: "",
     realEstateOpportunity: null,
-    fetchRealEstateOpportunity: async (id) => {
+    fetchRealEstateOpportunity: (id) => withBookmarkChanges(async (mergeBookmark) => {
         const requestId = ++latestDetailRequest;
         set({ detailStatus: "loading", detailId: id, detailDetails: "", realEstateOpportunity: null });
         try {
@@ -451,22 +469,22 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
                 signal: AbortSignal.timeout(5000)
             });
             if (requestId !== latestDetailRequest) return;
-            set({ detailStatus: "success", realEstateOpportunity: data });
+            set({ detailStatus: "success", realEstateOpportunity: mergeBookmark(data) });
         } catch (error : unknown) {
             if (requestId !== latestDetailRequest) return;
             set({ detailStatus: "error", detailDetails: toErrorMessage(error), realEstateOpportunity: null });
         }
-    },
-    refreshRealEstateOpportunity: async (id) => {
+    }),
+    refreshRealEstateOpportunity: (id) => withBookmarkChanges(async (mergeBookmark) => {
         // Només actualitza el detall que es mostra, i no invalida una càrrega completa en curs.
         // Si falla, es manté el detall que ja es mostrava.
         const isCurrent = () => get().detailId === id && get().detailStatus === "success";
         if (!isCurrent()) return;
         const data = await readDetailSilently<RealEstateOpportunityGetResponse>(id);
-        if (data && isCurrent()) set({ realEstateOpportunity: data });
-    },
+        if (data && isCurrent()) set({ realEstateOpportunity: mergeBookmark(data) });
+    }),
     businessOpportunity: null,
-    fetchBusinessOpportunity: async (id) => {
+    fetchBusinessOpportunity: (id) => withBookmarkChanges(async (mergeBookmark) => {
         const requestId = ++latestDetailRequest;
         set({ detailStatus: "loading", detailId: id, detailDetails: "", businessOpportunity: null });
         try {
@@ -474,19 +492,19 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
                 signal: AbortSignal.timeout(5000)
             });
             if (requestId !== latestDetailRequest) return;
-            set({ detailStatus: "success", businessOpportunity: data });
+            set({ detailStatus: "success", businessOpportunity: mergeBookmark(data) });
         } catch (error : unknown) {
             if (requestId !== latestDetailRequest) return;
             set({ detailStatus: "error", detailDetails: toErrorMessage(error), businessOpportunity: null });
         }
-    },
-    refreshBusinessOpportunity: async (id) => {
+    }),
+    refreshBusinessOpportunity: (id) => withBookmarkChanges(async (mergeBookmark) => {
         // El mateix que refreshRealEstateOpportunity, per al detall empresarial.
         const isCurrent = () => get().detailId === id && get().detailStatus === "success";
         if (!isCurrent()) return;
         const data = await readDetailSilently<BusinessOpportunityGetResponse>(id);
-        if (data && isCurrent()) set({ businessOpportunity: data });
-    },
+        if (data && isCurrent()) set({ businessOpportunity: mergeBookmark(data) });
+    }),
     commitStatus: "idle",
     commitError: null,
     commitDetails: "",
@@ -546,6 +564,7 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
     toggleSaved: async (id, saved) => {
         // Evita peticions duplicades amb clics repetits mentre la primera està en curs.
         if (get().savingIds.includes(id)) return false;
+        const accountId = useAuthStore.getState().active_account?.id;
         set((state) => ({
             savingIds: [...state.savingIds, id],
             saveError: state.saveError?.id === id ? null : state.saveError,
@@ -553,6 +572,8 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
         try {
             if (saved) await fintechPut(`/opportunities/${id}/saved`);
             else await fintechDel(`/opportunities/${id}/saved`);
+            if (accountId !== useAuthStore.getState().active_account?.id) return false;
+            for (const changes of pendingBookmarkReads) changes.set(id, saved);
             // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat, i
             // una oportunitat que es deixa de guardar surt de «Oportunidades guardadas».
             set((state) => ({
