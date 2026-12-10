@@ -14,6 +14,8 @@ import LocationMap from "../common/OpportunityLocationMap";
 import OpportunityBackLink from "../common/OpportunityBackLink";
 import OpportunityFundingCard from "../common/OpportunityFundingCard";
 import OpportunityOverview from "../common/OpportunityOverview";
+import SaveOpportunityButton from "../common/SaveOpportunityButton";
+import { showsSaveButton } from "../common/opportunityStatus";
 import OpportunityPromoterSection from "../common/OpportunityPromoterSection";
 import OpportunityStateMessage from "../common/OpportunityStateMessage";
 import OpportunityTimeline from "../common/OpportunityTimeline";
@@ -62,6 +64,11 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
         location={opportunity.location}
         intro={intro}
         images={galleryImages}
+        titleAction={
+          showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
+            <SaveOpportunityButton opportunityId={opportunity.id} title={opportunity.title} saved={opportunity.saved ?? false} />
+          )
+        }
       >
         <OpportunityFundingCard
           opportunity={opportunity}
