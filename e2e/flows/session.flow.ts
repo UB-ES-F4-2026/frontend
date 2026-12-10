@@ -68,7 +68,7 @@ export const registerSessionFlow = () => {
         // al servidor, que és el que troba el navegador quan la sessió ha caducat.
         expect((await request.post("/api/auth/logout", withToken(firstToken))).status()).toBe(204);
 
-        await mainNav(page).getByRole("link", { name: "Mi saldo" }).click();
+        await mainNav(page).getByRole("link", { name: "Mi espacio" }).click();
         await expect(page).toHaveURL(/\/login$/);
         await expect(logoutButton()).toHaveCount(0);
         await expect(mainNav(page).getByRole("link", { name: "Registrarse" })).toBeVisible();

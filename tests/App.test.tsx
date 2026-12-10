@@ -32,6 +32,12 @@ vi.mock("../src/pages/wallet/MyWalletPage", () => ({
 vi.mock("../src/pages/investments/MyInvestmentsPage", () => ({
   default: () => <h1>Pàgina simulada: inversions</h1>,
 }));
+vi.mock("../src/pages/my-data/MyDataPage", () => ({
+  default: () => <h1>Pàgina simulada: mis datos</h1>,
+}));
+vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
+  default: () => <h1>Pàgina simulada: guardades</h1>,
+}));
 vi.mock("../src/pages/wallet/WalletDepositPage", () => ({
   default: () => <h1>Pàgina simulada: ingrés</h1>,
 }));
@@ -207,6 +213,73 @@ describe("ruta privada /my-investments (US05.1)", () => {
     expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
     expect(screen.queryByRole("heading", { name: "Pàgina simulada: inversions" })).not.toBeInTheDocument();
+  });
+});
+
+describe("«Mi espacio» (US01.10)", () => {
+  const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
+  const promoter = { ...investor, id: 2, email: "promotora@example.com", is_promoter: true };
+  const tabBar = () => screen.queryByRole("navigation", { name: "Secciones de Mi espacio" });
+
+  it.each([
+    ["/my-data", "Pàgina simulada: mis datos"],
+    ["/my-balance", "Pàgina simulada: saldo"],
+    ["/my-investments", "Pàgina simulada: inversions"],
+    ["/saved-opportunities", "Pàgina simulada: guardades"],
+    ["/my-opportunities", "Pàgina simulada: mis oportunidades"],
+  ])("a %s mostra el títol i la barra de pestanyes sobre la secció, dins de main", (path, heading) => {
+    useAuthStore.setState({ active_account: promoter, sessionChecked: true });
+    renderApp(path);
+
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("heading", { level: 1, name: "Mi espacio" })).toBeInTheDocument();
+    expect(main.getByRole("navigation", { name: "Secciones de Mi espacio" })).toBeInTheDocument();
+    expect(main.getByRole("heading", { name: heading })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/my-balance/deposit", "Pàgina simulada: ingrés"],
+    ["/my-balance/withdraw", "Pàgina simulada: retirada"],
+    ["/my-opportunities/new/real-estate", "Pàgina simulada: crear real_estate"],
+  ])("el flux %s queda fora de la barra", (path, heading) => {
+    useAuthStore.setState({ active_account: promoter, sessionChecked: true });
+    renderApp(path);
+
+    expect(within(screen.getByRole("main")).getByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(tabBar()).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Mi espacio" })).not.toBeInTheDocument();
+  });
+
+  it("un compte sense entitat promotora que obre /my-opportunities veu la barra sense la pestanya i l'avís", () => {
+    useAuthStore.setState({ active_account: investor, sessionChecked: true });
+    renderApp("/my-opportunities");
+
+    expect(within(tabBar()!).queryByRole("link", { name: "Mis oportunidades" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sección solo para entidades promotoras" })).toBeInTheDocument();
+  });
+
+  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities", "/my-opportunities"])(
+    "porta el visitant que obre %s al login sense mostrar res de «Mi espacio»",
+    async (path) => {
+      useAuthStore.setState({ sessionChecked: true });
+      renderApp(path);
+
+      expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+      expect(screen.queryByRole("heading", { name: "Mi espacio" })).not.toBeInTheDocument();
+      expect(tabBar()).not.toBeInTheDocument();
+    },
+  );
+
+  it("en recarregar una secció espera la sessió recuperada sense mostrar ni el títol ni la barra", async () => {
+    renderApp("/my-investments");
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-investments$/);
+    expect(screen.queryByRole("heading", { name: "Mi espacio" })).not.toBeInTheDocument();
+    expect(tabBar()).not.toBeInTheDocument();
+
+    act(() => useAuthStore.setState({ active_account: investor, sessionChecked: true }));
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: inversions" })).toBeInTheDocument();
+    expect(tabBar()).toBeInTheDocument();
   });
 });
 
