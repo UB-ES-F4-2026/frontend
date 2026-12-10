@@ -1,5 +1,6 @@
+import { mySpaceNav, openMySpace, openMySpaceSection } from "../support/my-space";
 import { test, expect } from "@playwright/test";
-import { createAccount, loginThroughUi, logoutThroughUi, mainNav, uniqueSuffix } from "../support/accounts";
+import { createAccount, loginThroughUi, logoutThroughUi, uniqueSuffix } from "../support/accounts";
 import { eur, fundedPercent } from "../support/money";
 import { listCards, SHORT_DATE, summary } from "../support/portfolio";
 import { PORTFOLIO, SEEDED_PROMOTER } from "../support/seed";
@@ -30,9 +31,9 @@ export const registerMyOpportunitiesFlow = () => {
         await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toHaveCount(0);
       });
 
-      await test.step("US05.2 c1 · La entidad promotora tiene el enlace «Mis oportunidades» en la cabecera y entra en la sección", async () => {
+      await test.step("US05.2 c1 · La entidad promotora tiene el enlace «Mis oportunidades» en «Mi espacio» y entra en la sección", async () => {
         await loginThroughUi(page, SEEDED_PROMOTER);
-        await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+        await openMySpaceSection(page, "Mis oportunidades");
 
         await expect(page).toHaveURL(/\/my-opportunities$/);
         await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeVisible();
@@ -113,12 +114,14 @@ export const registerMyOpportunitiesFlow = () => {
     }) => {
       const legalName = `Promotora Vacía E2E ${uniqueSuffix()} S.L.`;
 
-      await test.step("US05.2 c1 · Una cuenta sin entidad promotora no tiene el enlace «Mis oportunidades» en la cabecera", async () => {
+      await test.step("US05.2 c1 · Una cuenta sin entidad promotora no tiene el enlace «Mis oportunidades» en «Mi espacio»", async () => {
         const account = await createAccount(page, "sin.entidad");
         await loginThroughUi(page, account);
 
-        await expect(mainNav(page).getByRole("link", { name: "Mis inversiones" })).toBeVisible();
-        await expect(mainNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
+        await openMySpace(page);
+
+        await expect(mySpaceNav(page).getByRole("link", { name: "Mis inversiones" })).toBeVisible();
+        await expect(mySpaceNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
       });
 
       await test.step("US05.2 c2 · Sin entidad promotora, la dirección muestra «Sección solo para entidades promotoras» y «Volver al inicio»", async () => {
@@ -139,7 +142,7 @@ export const registerMyOpportunitiesFlow = () => {
           promotingEntity: { legal_name: legalName },
         });
         await loginThroughUi(page, promoter);
-        await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+        await openMySpaceSection(page, "Mis oportunidades");
 
         await expect(page).toHaveURL(/\/my-opportunities$/);
         await expect(page.getByText(legalName, { exact: true })).toBeVisible();

@@ -17,6 +17,7 @@ export const ICONS = {
   stake: "M21 15.9A10 10 0 1 1 8 2.8M22 12A10 10 0 0 0 12 2v10Z",
   previous: "m15 18-6-6 6-6",
   next: "m9 18 6-6-6-6",
+  user: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
 } as const;
 
 interface IconProps {

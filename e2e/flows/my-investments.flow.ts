@@ -1,5 +1,6 @@
+import { openMySpaceSection } from "../support/my-space";
 import { test, expect } from "@playwright/test";
-import { createAccount, loginThroughUi, mainNav } from "../support/accounts";
+import { createAccount, loginThroughUi } from "../support/accounts";
 import { equityPercent, eur, fundedPercent } from "../support/money";
 import { expectWalletBalance, openMyBalance, type CatalogItem } from "../support/pages";
 import { expectFundingState, factValue, listCards, SHORT_DATE, summary } from "../support/portfolio";
@@ -121,8 +122,8 @@ export const registerMyInvestmentsFlow = () => {
         await expectFundingState(page, "Financiación completada", false);
       });
 
-      await test.step("US05.1 c1 · «Mis inversiones» en la cabecera vuelve a la lista", async () => {
-        await mainNav(page).getByRole("link", { name: "Mis inversiones" }).click();
+      await test.step("US05.1 c1 · «Mis inversiones» en «Mi espacio» vuelve a la lista", async () => {
+        await openMySpaceSection(page, "Mis inversiones");
 
         await expect(page).toHaveURL(/\/my-investments$/);
         await expect(cards()).toHaveCount(SEEDED_INVESTMENTS.length);
@@ -138,7 +139,7 @@ export const registerMyInvestmentsFlow = () => {
       });
 
       await test.step("US05.1 c8 · Sin inversiones se muestra «Aún no has realizado ninguna inversión» y «Explorar oportunidades» lleva al catálogo", async () => {
-        await mainNav(page).getByRole("link", { name: "Mis inversiones" }).click();
+        await openMySpaceSection(page, "Mis inversiones");
 
         await expect(page).toHaveURL(/\/my-investments$/);
         await expect(
@@ -165,7 +166,7 @@ export const registerMyInvestmentsFlow = () => {
 
       await test.step("1. Iniciar sesión como la entidad promotora y abrir «Mis inversiones»", async () => {
         await loginThroughUi(page, SEEDED_PROMOTER);
-        await mainNav(page).getByRole("link", { name: "Mis inversiones" }).click();
+        await openMySpaceSection(page, "Mis inversiones");
         await expect(page).toHaveURL(/\/my-investments$/);
       });
 

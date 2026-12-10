@@ -28,6 +28,12 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | TR05 Sessió amb cookie | c1, c2, c4, c5, c6 | `session.flow` | F `Session.integration` · B `test_session_protection_integration`, `test_route_protection` | B `test_security_unit` |
 | | c3 (caducitat lliscant) | — (rellotge) | B `test_auth`, `test_sessions` | B `test_session_helpers_unit` |
 | US01.9 Registre com a entitat promotora | c1–c6 | `promoter-registration.flow` | F `Register.integration` · B `test_auth`, `test_opportunity_lifecycle_integration` | F `validatePromotingEntity`, `Register` · B `test_auth_schemas_unit` |
+| US01.10 Accedir al meu espai personal | c1 · entrada des de la capçalera | `my-space.flow` | F `MyData.integration` | F `MySpaceFromHeader` |
+| | c2 · ordre, navegació i secció activa | `my-space.flow` | — | F `MySpaceLayout` |
+| | c3 · dades del compte | `my-space.flow` | F `MyData.integration` | F `MyData`, `formatPhone` |
+| | c4 · compte amb entitat i dades opcionals | `my-space.flow` | F `MyData.integration` | F `MyData` |
+| | c5 · compte sense entitat | `my-space.flow` | F `MyData.integration` | F `MySpaceLayout`, `MyData` |
+| | c6 · accés sense sessió | `my-space.flow` | F `PrivateRoutes.integration` | F `Header` |
 | BUG03 «Crear cuenta» amb sessió | — | `session.flow` | F `Login.integration` | F `HomePage` |
 
 ## Catàleg i detall

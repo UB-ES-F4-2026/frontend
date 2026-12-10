@@ -7,6 +7,7 @@ import SessionManager from "../src/components/SessionManager";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useInvestmentStore } from "../src/store/useInvestmentStore";
 import { useOpportunityStore } from "../src/store/useOpportunityStore";
+import { useProfileStore } from "../src/store/useProfileStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
 // La mateixa composició que src/main.tsx (SessionManager + App) amb stores, router i servei HTTP
@@ -51,6 +52,8 @@ beforeEach(() => {
   useWalletStore.setState(useWalletStore.getInitialState(), true);
   useOpportunityStore.setState(useOpportunityStore.getInitialState(), true);
   useInvestmentStore.setState(useInvestmentStore.getInitialState(), true);
+  useProfileStore.getState().reset();
+  useProfileStore.setState(useProfileStore.getInitialState(), true);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -70,6 +73,14 @@ const logIn = async (user: ReturnType<typeof userEvent.setup>, email: string) =>
   await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
   // Fins que no s'arriba a l'inici, la redirecció del login encara podria desfer una altra navegació.
   await screen.findByRole("heading", { level: 1, name: /Encuentra tu próxima/ });
+};
+const mySpaceTabs = () => within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" }));
+// Com ho fa l'usuari: «Mi espacio» a la capçalera, que s'obre a «Mis datos», i la pestanya «Mi saldo».
+const openMyBalance = async (user: ReturnType<typeof userEvent.setup>, nav: HTMLElement) => {
+  await user.click(within(nav).getByRole("link", { name: "Mi espacio" }));
+  expect(mySpaceTabs().getByRole("link", { name: "Mis datos" })).toHaveAttribute("aria-current", "page");
+  await user.click(mySpaceTabs().getByRole("link", { name: "Mi saldo" }));
+  expect(mySpaceTabs().getByRole("link", { name: "Mi saldo" })).toHaveAttribute("aria-current", "page");
 };
 
 describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
@@ -98,8 +109,8 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
   });
 
   it.each([
-    "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
-    "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
+    "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
+    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
   ])("un visitant a %s acaba al login sense demanar cap dada privada", async (path) => {
     serve({ "GET /api/auth/me": NO_SESSION });
     const { nav } = renderApp(path);
@@ -108,6 +119,10 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
     expect(screen.getByRole("form", { name: "Iniciar sesión" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Registrarse" })).toBeInTheDocument();
     expect(within(nav).queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
+    // Ni «Mi espacio» a la capçalera ni el seu títol o la seva barra (US01.10 c6).
+    expect(within(nav).queryByRole("link", { name: "Mi espacio" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Mi espacio" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Secciones de Mi espacio" })).not.toBeInTheDocument();
     expect(requests()).toEqual(["GET /api/auth/me"]);
   });
 
@@ -151,8 +166,9 @@ describe("Rutes d'entitat promotora: is_promoter de /api/auth/me", () => {
 
       expect(await screen.findByRole("heading", { level: 1, name: "Sección solo para entidades promotoras" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/");
-      expect(within(nav).getByRole("link", { name: "Mi saldo" })).toBeInTheDocument();
-      expect(within(nav).queryByRole("link", { name: "Mis oportunidades" })).not.toBeInTheDocument();
+      expect(within(nav).getByRole("link", { name: "Mi espacio" })).toBeInTheDocument();
+      // Cap enllaç «Mis oportunidades»: ni a la capçalera ni a la barra de «Mi espacio» (a /my-opportunities).
+      expect(screen.queryAllByRole("link", { name: "Mis oportunidades" })).toHaveLength(0);
       expect(requests()).toEqual(["GET /api/auth/me"]);
     },
   );
@@ -174,7 +190,8 @@ describe("Rutes d'entitat promotora: is_promoter de /api/auth/me", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeInTheDocument();
     expect(await screen.findByText("Aún no has publicado ninguna oportunidad")).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Mis oportunidades" })).toHaveAttribute("href", "/my-opportunities");
+    expect(mySpaceTabs().getByRole("link", { name: "Mis oportunidades" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Mi espacio" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText("Sección solo para entidades promotoras")).not.toBeInTheDocument();
     expect(requests()).toHaveLength(3);
     expect(requests()).toEqual(expect.arrayContaining(["GET /api/auth/me", "GET /api/me/opportunities", "GET /api/promotingentity"]));
@@ -189,7 +206,7 @@ describe("Sessió caducada: un 401 d'una petició protegida", () => {
     expect(await loginHeading()).toBeInTheDocument();
     expect(useAuthStore.getState().active_account).toBeNull();
     expect(within(nav).getByRole("link", { name: "Iniciar sesión" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Mi saldo" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Mi espacio" })).not.toBeInTheDocument();
     // Ni saldo ni l'error genèric de la pàgina que s'ha abandonat.
     expect(screen.queryAllByText(/€/)).toHaveLength(0);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -236,7 +253,7 @@ describe("Canvi de compte: cap dada de saldo del compte anterior (US04.1)", () =
     await waitFor(() => expect(useWalletStore.getState().balance).toBeNull());
 
     await logIn(user, "grace@example.com");
-    await user.click(within(nav).getByRole("link", { name: "Mi saldo" }));
+    await openMyBalance(user, nav);
     // Mentre arriba el saldo del compte nou no es mostra cap import, tampoc l'anterior.
     expect(await findInBalance("Cargando saldo…")).toBeInTheDocument();
     expect(screen.queryAllByText(/€/)).toHaveLength(0);
@@ -245,8 +262,10 @@ describe("Canvi de compte: cap dada de saldo del compte anterior (US04.1)", () =
     expect(await findInBalance("7,00 €")).toBeInTheDocument();
     expect(screen.queryByText("250,00 €")).not.toBeInTheDocument();
     expect(screen.queryByText("50,00 €")).not.toBeInTheDocument();
+    // «Mi espacio» s'obre a «Mis datos», que demana les dades del compte nou abans d'anar al saldo.
     expect(requests()).toEqual([
-      "GET /api/auth/me", "GET /api/me/wallet", "POST /api/auth/logout", "POST /api/auth/login", "GET /api/me/wallet",
+      "GET /api/auth/me", "GET /api/me/wallet", "POST /api/auth/logout", "POST /api/auth/login",
+      "GET /api/auth/me", "GET /api/me/wallet",
     ]);
   });
 
@@ -266,7 +285,7 @@ describe("Canvi de compte: cap dada de saldo del compte anterior (US04.1)", () =
     await user.click(within(nav).getByRole("button", { name: "Cerrar sesión" }));
     expect(await loginHeading()).toBeInTheDocument();
     await logIn(user, "grace@example.com");
-    await user.click(within(nav).getByRole("link", { name: "Mi saldo" }));
+    await openMyBalance(user, nav);
     expect(await findInBalance("Cargando saldo…")).toBeInTheDocument();
 
     await firstBalance.resolve(json(wallet(25_000, 5_000)));

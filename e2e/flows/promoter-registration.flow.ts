@@ -1,5 +1,6 @@
+import { mySpaceNav, openMySpace, openMySpaceSection } from "../support/my-space";
 import { test, expect, type Page } from "@playwright/test";
-import { E2E_PASSWORD, loginThroughUi, logoutThroughUi, mainNav, uniqueEmail, uniqueSuffix } from "../support/accounts";
+import { E2E_PASSWORD, loginThroughUi, logoutThroughUi, uniqueEmail, uniqueSuffix } from "../support/accounts";
 import { checkBox } from "../support/pages";
 
 interface PromotingEntityListItem {
@@ -99,8 +100,9 @@ export const registerPromoterRegistrationFlow = () => {
 
         await test.step("US01.9 c6 · La cuenta normal no tiene «Mis oportunidades» y la sección le indica que es solo para entidades promotoras", async () => {
           await loginThroughUi(page, { email: normalEmail, password: E2E_PASSWORD });
-          await expect(mainNav(page).getByRole("link", { name: "Mi saldo" })).toBeVisible();
-          await expect(mainNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
+          await openMySpace(page);
+          await expect(mySpaceNav(page).getByRole("link", { name: "Mi saldo" })).toBeVisible();
+          await expect(mySpaceNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
 
           await page.goto("/my-opportunities");
           await expect(
@@ -172,7 +174,7 @@ export const registerPromoterRegistrationFlow = () => {
         await test.step("US01.9 c5 · Al iniciar sesión, la entidad promotora accede a «Mis oportunidades» y puede empezar a crear una oportunidad", async () => {
           await loginThroughUi(page, { email: promoterEmail, password: E2E_PASSWORD });
 
-          await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+          await openMySpaceSection(page, "Mis oportunidades");
           await expect(page).toHaveURL(/\/my-opportunities$/);
           await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeVisible();
           await expect(page.getByText(legalName, { exact: true })).toBeVisible();

@@ -84,67 +84,66 @@ describe("Header", () => {
     expect(navigation().getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
   });
 });
-describe("Header: accés a «Mi saldo»", () => {
-  const account = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z" };
-
-  it("no l’ofereix als visitants", () => {
-    renderHeader();
-    expect(navigation().queryByRole("link", { name: "Mi saldo" })).not.toBeInTheDocument();
-  });
-
-  it("l’ofereix al client autenticat, fora del bloc ocult en mòbil, i navega a /my-balance", async () => {
-    renderHeader();
-    act(() => useAuthStore.setState({ active_account: account }));
-    const link = navigation().getByRole("link", { name: "Mi saldo" });
-    expect(link).toHaveAttribute("href", "/my-balance");
-    expect(link.closest(".hidden")).toBeNull();
-
-    await userEvent.setup().click(link);
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-balance$/);
-    expect(link).toHaveAttribute("aria-current", "page");
-  });
-});
-
-describe("Header: accés a «Mis oportunidades» (US06.1)", () => {
+describe("Header: accés a «Mi espacio» (US01.10)", () => {
   const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
   const promoter = { ...investor, id: 2, is_promoter: true };
-
-  it("no l’ofereix als visitants ni als comptes sense entitat promotora", () => {
-    renderHeader();
-    expect(navigation().queryByRole("link", { name: "Mis oportunidades" })).not.toBeInTheDocument();
-
-    act(() => useAuthStore.setState({ active_account: investor }));
-    expect(navigation().getByRole("link", { name: "Mi saldo" })).toBeInTheDocument();
-    expect(navigation().queryByRole("link", { name: "Mis oportunidades" })).not.toBeInTheDocument();
-  });
-
-  it("l’ofereix a l’entitat promotora i navega a /my-opportunities", async () => {
-    renderHeader();
-    act(() => useAuthStore.setState({ active_account: promoter }));
-    const link = navigation().getByRole("link", { name: "Mis oportunidades" });
-    expect(link).toHaveAttribute("href", "/my-opportunities");
-
-    await userEvent.setup().click(link);
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-opportunities$/);
-  });
-});
-
-describe("Header: accés a «Mis inversiones» (US05.1)", () => {
-  const account = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z" };
+  const SECTIONS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Mis oportunidades"];
 
   it("no l’ofereix als visitants", () => {
     renderHeader();
-    expect(navigation().queryByRole("link", { name: "Mis inversiones" })).not.toBeInTheDocument();
+    expect(navigation().queryByRole("link", { name: "Mi espacio" })).not.toBeInTheDocument();
   });
 
-  it("l’ofereix a qualsevol usuari autenticat, al costat de «Mi saldo», i navega a /my-investments", async () => {
+  it.each([
+    ["sense entitat promotora", investor],
+    ["amb entitat promotora", promoter],
+  ])("a un compte %s li ofereix «Mi espacio», just abans de «Cerrar sesión», i cap secció solta", (_case, account) => {
     renderHeader();
     act(() => useAuthStore.setState({ active_account: account }));
-    const link = navigation().getByRole("link", { name: "Mis inversiones" });
-    expect(link).toHaveAttribute("href", "/my-investments");
+
+    const link = navigation().getByRole("link", { name: "Mi espacio" });
+    // «Mi espacio» s'obre a la seva primera secció, «Mis datos».
+    expect(link).toHaveAttribute("href", "/my-data");
+    // Fora del bloc ocult en mòbil: ha de ser accessible a qualsevol amplada.
+    expect(link.closest(".hidden")).toBeNull();
+    expect(link.nextElementSibling).toBe(navigation().getByRole("button", { name: "Cerrar sesión" }));
+    for (const name of SECTIONS) {
+      expect(navigation().queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("navega a «Mis datos» i queda actiu", async () => {
+    renderHeader();
+    act(() => useAuthStore.setState({ active_account: investor }));
+    const link = navigation().getByRole("link", { name: "Mi espacio" });
+    expect(link).not.toHaveAttribute("aria-current");
 
     await userEvent.setup().click(link);
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-investments$/);
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-data$/);
     expect(link).toHaveAttribute("aria-current", "page");
   });
+
+  it.each([
+    "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
+    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/equity",
+  ])("a %s només està actiu «Mi espacio»", (path) => {
+    useAuthStore.setState({ active_account: promoter });
+    renderHeader(path);
+    const active = navigation().getByRole("link", { name: "Mi espacio" });
+
+    expect(active).toHaveAttribute("aria-current", "page");
+    for (const link of navigation().getAllByRole("link")) {
+      if (link !== active) expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it.each(["/", "/opportunities", "/opportunities/equity/1", "/my-balances", "/test"])(
+    "a %s no marca «Mi espacio» com a actiu",
+    (path) => {
+      useAuthStore.setState({ active_account: investor });
+      renderHeader(path);
+
+      expect(navigation().getByRole("link", { name: "Mi espacio" })).not.toHaveAttribute("aria-current");
+    },
+  );
 });
