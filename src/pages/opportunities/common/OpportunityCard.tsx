@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { useState } from "react";
 import LoginToViewDetailModal from "../dialogs/LoginToViewDetailModal";
+import SaveOpportunityButton from "./SaveOpportunityButton";
 
 const eur = new Intl.NumberFormat("es-ES", {
   style: "currency",
@@ -47,9 +48,17 @@ const OpportunityCard = ({opportunity} : OpportunityCardProps) => {
                 onClick={handleOpportunityClick}
             >
                 <Card.Header>
-                    <Card.Title>
-                        {opportunity.title}
-                    </Card.Title>
+                    <div className="flex w-full items-start justify-between gap-3">
+                        <Card.Title className="min-w-0 wrap-break-word">
+                            {opportunity.title}
+                        </Card.Title>
+                        <SaveOpportunityButton
+                            opportunityId={opportunity.id}
+                            title={opportunity.title}
+                            saved={opportunity.saved ?? false}
+                            className="-mr-2 -mt-2"
+                        />
+                    </div>
                     <Card.Description className="text-sm text-muted font-semibold pb-1">
                         Oportunidad {opportunityType === "real_estate" ? "Inmobiliaria" : "Empresarial"}
                     </Card.Description>

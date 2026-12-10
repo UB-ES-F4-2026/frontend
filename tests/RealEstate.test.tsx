@@ -22,6 +22,10 @@ const opportunityState = vi.hoisted(() => ({
   realEstateOpportunity: null as RealEstateOpportunityGetResponse | null,
   fetchRealEstateOpportunity: vi.fn(),
   refreshRealEstateOpportunity: vi.fn(),
+  // Marcador «Guardar» (US02.4): es prova a SaveOpportunity.test.tsx.
+  savingIds: [] as number[],
+  saveError: null as { id: number; message: string } | null,
+  toggleSaved: vi.fn(),
   commitStatus: "idle" as "idle" | "loading" | "success" | "error",
   commitError: null,
   commitDetails: "",
