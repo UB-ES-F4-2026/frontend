@@ -38,6 +38,9 @@ vi.mock("../src/pages/my-data/MyDataPage", () => ({
 vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
   default: () => <h1>Pàgina simulada: guardades</h1>,
 }));
+vi.mock("../src/pages/notifications/NotificationsPage", () => ({
+  default: () => <h1>Pàgina simulada: notificacions</h1>,
+}));
 vi.mock("../src/pages/wallet/WalletDepositPage", () => ({
   default: () => <h1>Pàgina simulada: ingrés</h1>,
 }));
@@ -226,6 +229,8 @@ describe("«Mi espacio» (US01.10)", () => {
     ["/my-balance", "Pàgina simulada: saldo"],
     ["/my-investments", "Pàgina simulada: inversions"],
     ["/saved-opportunities", "Pàgina simulada: guardades"],
+    ["/notifications", "Pàgina simulada: notificacions"],
+    ["/notifications/31", "Pàgina simulada: notificacions"],
     ["/my-opportunities", "Pàgina simulada: mis oportunidades"],
   ])("a %s mostra el títol i la barra de pestanyes sobre la secció, dins de main", (path, heading) => {
     useAuthStore.setState({ active_account: promoter, sessionChecked: true });
@@ -258,7 +263,10 @@ describe("«Mi espacio» (US01.10)", () => {
     expect(screen.getByRole("heading", { name: "Sección solo para entidades promotoras" })).toBeInTheDocument();
   });
 
-  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities", "/my-opportunities"])(
+  it.each([
+    "/my-data", "/my-balance", "/my-investments", "/saved-opportunities", "/notifications", "/notifications/31",
+    "/my-opportunities",
+  ])(
     "porta el visitant que obre %s al login sense mostrar res de «Mi espacio»",
     async (path) => {
       useAuthStore.setState({ sessionChecked: true });

@@ -58,7 +58,7 @@ const tabNames = () =>
   within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" })).getAllByRole("link").map((link) => link.textContent);
 const field = (section: HTMLElement, label: string) =>
   within(section).getByText(label, { selector: "dt" }).nextElementSibling;
-const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas"];
+const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones"];
 
 describe("Mis datos: GET /api/auth/me amb el client HTTP real", () => {
   it("un compte sense entitat promotora veu les seves dades personals i cap apartat ni pestanya d'entitat", async () => {

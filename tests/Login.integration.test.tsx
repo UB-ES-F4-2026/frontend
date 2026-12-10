@@ -160,7 +160,7 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera, l'inici i
     expect(within(nav).getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
     expect(within(nav).getByRole("link", { name: "Mi espacio" })).toHaveAttribute("href", "/my-data");
     // Les seccions personals ja no són a la capçalera: s'hi arriba des de «Mi espacio».
-    for (const name of ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Mis oportunidades"]) {
+    for (const name of ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones", "Mis oportunidades"]) {
       expect(within(nav).queryByRole("link", { name })).not.toBeInTheDocument();
     }
     expect(within(nav).queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
@@ -176,7 +176,8 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera, l'inici i
     expect(await screen.findByRole("heading", { level: 1, name: "Mis datos" })).toBeInTheDocument();
     const tabs = within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" }));
     expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", ...(isPromoter ? ["Mis oportunidades"] : []),
+      "Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones",
+      ...(isPromoter ? ["Mis oportunidades"] : []),
     ]);
     expect(tabs.getByRole("link", { name: "Mis datos" })).toHaveAttribute("aria-current", "page");
     // «Mis datos» mostra les dades del compte amb què s'ha iniciat sessió, i l'entitat si en té.

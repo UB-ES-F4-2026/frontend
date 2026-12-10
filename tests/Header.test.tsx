@@ -87,7 +87,7 @@ describe("Header", () => {
 describe("Header: accés a «Mi espacio» (US01.10)", () => {
   const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
   const promoter = { ...investor, id: 2, is_promoter: true };
-  const SECTIONS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Mis oportunidades"];
+  const SECTIONS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones", "Mis oportunidades"];
 
   it("no l’ofereix als visitants", () => {
     renderHeader();
@@ -125,7 +125,7 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
 
   it.each([
     "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
-    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/equity",
+    "/saved-opportunities", "/notifications", "/notifications/31", "/my-opportunities", "/my-opportunities/new/equity",
   ])("a %s només està actiu «Mi espacio»", (path) => {
     useAuthStore.setState({ active_account: promoter });
     renderHeader(path);
