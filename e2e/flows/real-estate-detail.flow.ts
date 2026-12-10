@@ -1,3 +1,4 @@
+import { openMySpaceSection } from "../support/my-space";
 import { test, expect } from "@playwright/test";
 import { loginThroughUi, mainNav } from "../support/accounts";
 import { detailEur, fundedPercent } from "../support/money";
@@ -18,7 +19,7 @@ export const registerRealEstateDetailFlow = () => {
 
       // Les finançades i les vençudes ja no són al catàleg: s'hi arriba des de «Mis inversiones».
       const openFromMyInvestments = async (opportunityTitle: string) => {
-        await mainNav(page).getByRole("link", { name: "Mis inversiones" }).click();
+        await openMySpaceSection(page, "Mis inversiones");
         await page
           .getByRole("article", { name: opportunityTitle, exact: true })
           .getByRole("link", { name: opportunityTitle })

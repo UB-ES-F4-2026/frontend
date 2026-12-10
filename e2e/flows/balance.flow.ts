@@ -1,9 +1,10 @@
+import { mySpaceNav, openMySpace } from "../support/my-space";
 import { test, expect } from "@playwright/test";
 import type { WalletBalance } from "../../src/store/useWalletStore";
 
 export const registerBalanceFlow = () => {
   test.describe("Flujo de Consulta de Saldo (Mi saldo)", () => {
-    test("inicia sesión, accede a 'Mi saldo' desde el header, comprueba el saldo y cierra sesión", async ({
+    test("inicia sesión, accede a 'Mi saldo' desde «Mi espacio», comprueba el saldo y cierra sesión", async ({
       page,
     }) => {
       const uniqueEmail = `saldo.e2e.${Date.now()}@example.com`;
@@ -30,9 +31,9 @@ export const registerBalanceFlow = () => {
         await expect(page).toHaveURL(/\/$/);
       });
 
-      await test.step("2. Navegar a 'Mi saldo' desde el Header", async () => {
-        const nav = page.getByRole("navigation", { name: "Navegación principal" });
-        const balanceLink = nav.getByRole("link", { name: "Mi saldo" });
+      await test.step("2. Navegar a 'Mi saldo' desde «Mi espacio»", async () => {
+        await openMySpace(page);
+        const balanceLink = mySpaceNav(page).getByRole("link", { name: "Mi saldo" });
 
         await expect(balanceLink).toBeVisible();
         const balanceResponsePromise = page.waitForResponse(
@@ -96,7 +97,7 @@ export const registerBalanceFlow = () => {
         await nav.getByRole("button", { name: "Cerrar sesión" }).click();
 
         await expect(page).toHaveURL(/\/login$/);
-        await expect(nav.getByRole("link", { name: "Mi saldo" })).toBeHidden();
+        await expect(nav.getByRole("link", { name: "Mi espacio" })).toBeHidden();
         await expect(nav.getByRole("link", { name: "Registrarse" })).toBeVisible();
       });
     });
