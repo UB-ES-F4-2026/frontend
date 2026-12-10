@@ -333,12 +333,11 @@ const readDetailSilently = async <T extends { id: number }>(id: number): Promise
   }
 };
 
-<<<<<<< HEAD
 export const SAVED_OPPORTUNITIES_ERROR = "No se han podido cargar tus oportunidades guardadas.";
 
 // Només compta l'última consulta d'«Oportunidades guardadas» (cerques i filtres seguits).
 let latestSavedRequest = 0;
-=======
+
 // Cada lectura conserva només els canvis de marcador confirmats mentre espera la resposta.
 type MergeBookmark = <T extends { id: number }>(item: T) => T;
 const pendingBookmarkReads = new Set<Map<number, boolean>>();
@@ -355,7 +354,6 @@ async function withBookmarkChanges(read: (mergeBookmark: MergeBookmark) => Promi
     pendingBookmarkReads.delete(changes);
   }
 }
->>>>>>> 5201a6c (Conserva el marcador confirmat durant les lectures del catàleg i la fitxa)
 
 // Missatges del marcador «Guardar» (US02.4).
 export const SAVE_ERRORS = {
@@ -437,8 +435,7 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
         } catch (error : unknown) {
             set({ status: "error", details: toErrorMessage(error), opportunities: [] });
         }
-<<<<<<< HEAD
-    },
+    }),
     savedStatus: "loading",
     savedDetails: "",
     savedOpportunities: [],
@@ -460,9 +457,6 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
             set({ savedStatus: "error", savedDetails: details, savedOpportunities: [] });
         }
     },
-=======
-    }),
->>>>>>> 5201a6c (Conserva el marcador confirmat durant les lectures del catàleg i la fitxa)
     detailStatus: "loading",
     detailId: null,
     detailDetails: "",
@@ -578,14 +572,10 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
         try {
             if (saved) await fintechPut(`/opportunities/${id}/saved`);
             else await fintechDel(`/opportunities/${id}/saved`);
-<<<<<<< HEAD
-            // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat, i
-            // una oportunitat que es deixa de guardar surt de «Oportunidades guardadas».
-=======
             if (accountId !== useAuthStore.getState().active_account?.id) return false;
             for (const changes of pendingBookmarkReads) changes.set(id, saved);
-            // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat.
->>>>>>> 5201a6c (Conserva el marcador confirmat durant les lectures del catàleg i la fitxa)
+            // El backend ha confirmat el canvi: el catàleg i el detall obert mostren el mateix estat, i
+            // una oportunitat que es deixa de guardar surt de «Oportunidades guardadas».
             set((state) => ({
                 opportunities: state.opportunities.map((item) => (item.id === id ? { ...item, saved } : item)),
                 savedOpportunities: saved
