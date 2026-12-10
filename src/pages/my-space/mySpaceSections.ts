@@ -7,10 +7,9 @@ export interface MySpaceSection {
   promoterOnly?: boolean;
 }
 
-// Pestanyes de «Mi espacio» en l'ordre de la US01.10. «Mis datos» i «Oportunidades guardadas» de
-// moment només reserven la pestanya i la ruta: el contingut arriba amb les tasques que en depenen.
-// Les seccions que ja existien conserven les seves rutes: els enllaços i els fluxos de saldo i
-// creació no canvien.
+// Pestanyes de «Mi espacio» en l'ordre de la US01.10. «Oportunidades guardadas» de moment només
+// reserva la pestanya i la ruta: el contingut arriba amb la US02.4. Les seccions que ja existien
+// conserven les seves rutes: els enllaços i els fluxos de saldo i creació no canvien.
 export const MY_SPACE_SECTIONS: readonly MySpaceSection[] = [
   { label: "Mis datos", to: "/my-data" },
   { label: "Mi saldo", to: "/my-balance" },
