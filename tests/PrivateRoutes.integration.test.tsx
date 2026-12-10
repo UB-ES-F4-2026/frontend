@@ -110,7 +110,8 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
 
   it.each([
     "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
-    "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
+    "/saved-opportunities", "/notifications", "/notifications/31", "/my-opportunities", "/my-opportunities/new/real-estate",
+    "/my-opportunities/new/equity",
   ])("un visitant a %s acaba al login sense demanar cap dada privada", async (path) => {
     serve({ "GET /api/auth/me": NO_SESSION });
     const { nav } = renderApp(path);
