@@ -7,6 +7,7 @@ import SessionManager from "../src/components/SessionManager";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useInvestmentStore } from "../src/store/useInvestmentStore";
 import { useOpportunityStore } from "../src/store/useOpportunityStore";
+import { useProfileStore } from "../src/store/useProfileStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
 // La mateixa composició que src/main.tsx (SessionManager + App) amb stores, router i servei HTTP
@@ -51,6 +52,8 @@ beforeEach(() => {
   useWalletStore.setState(useWalletStore.getInitialState(), true);
   useOpportunityStore.setState(useOpportunityStore.getInitialState(), true);
   useInvestmentStore.setState(useInvestmentStore.getInitialState(), true);
+  useProfileStore.getState().reset();
+  useProfileStore.setState(useProfileStore.getInitialState(), true);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -259,8 +262,10 @@ describe("Canvi de compte: cap dada de saldo del compte anterior (US04.1)", () =
     expect(await findInBalance("7,00 €")).toBeInTheDocument();
     expect(screen.queryByText("250,00 €")).not.toBeInTheDocument();
     expect(screen.queryByText("50,00 €")).not.toBeInTheDocument();
+    // «Mi espacio» s'obre a «Mis datos», que demana les dades del compte nou abans d'anar al saldo.
     expect(requests()).toEqual([
-      "GET /api/auth/me", "GET /api/me/wallet", "POST /api/auth/logout", "POST /api/auth/login", "GET /api/me/wallet",
+      "GET /api/auth/me", "GET /api/me/wallet", "POST /api/auth/logout", "POST /api/auth/login",
+      "GET /api/auth/me", "GET /api/me/wallet",
     ]);
   });
 

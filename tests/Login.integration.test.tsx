@@ -7,6 +7,7 @@ import SessionManager from "../src/components/SessionManager";
 import Login from "../src/pages/auth/Login";
 import { SESSION_EXPIRED } from "../src/service/api";
 import { useAuthStore } from "../src/store/useAuthStore";
+import { useProfileStore } from "../src/store/useProfileStore";
 
 // Pàgina, store, router i servei HTTP reals: només simulem fetch, sense cap backend.
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
@@ -22,6 +23,8 @@ const requests = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method
 
 beforeEach(() => {
   useAuthStore.setState(useAuthStore.getInitialState(), true);
+  useProfileStore.getState().reset();
+  useProfileStore.setState(useProfileStore.getInitialState(), true);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -126,9 +129,19 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera, l'inici i
     ["sense entitat promotora no té la pestanya «Mis oportunidades»", false],
     ["amb entitat promotora té la pestanya «Mis oportunidades» al final", true],
   ])("un compte %s", async (_case, isPromoter) => {
+    // La cookie de sessió: /api/auth/me respon 401 fins que el login la crea.
+    let loggedIn = false;
     fetchMock.mockImplementation((url, init) => {
-      if (url === "/api/auth/me") return Promise.resolve(json({ detail: "Invalid or missing session" }, 401));
-      if (url === "/api/auth/login" && init?.method === "POST") return Promise.resolve(json(account(isPromoter)));
+      if (url === "/api/auth/me") {
+        // Forma de UserMeRead: UserRead amb l'entitat del compte (backend: app/schemas/auth.py).
+        return Promise.resolve(loggedIn
+          ? json({ ...account(isPromoter), entity: isPromoter ? { legal_name: "Promociones Ejemplo SL", founding_year: null, location: null } : null })
+          : json({ detail: "Invalid or missing session" }, 401));
+      }
+      if (url === "/api/auth/login" && init?.method === "POST") {
+        loggedIn = true;
+        return Promise.resolve(json(account(isPromoter)));
+      }
       return Promise.reject(new Error(`Petició inesperada: ${init?.method} ${url}`));
     });
     const user = userEvent.setup({ delay: null });
@@ -166,7 +179,12 @@ describe("Login dins l'aplicació: la resposta decideix la capçalera, l'inici i
       "Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", ...(isPromoter ? ["Mis oportunidades"] : []),
     ]);
     expect(tabs.getByRole("link", { name: "Mis datos" })).toHaveAttribute("aria-current", "page");
-    // Obrir «Mi espacio» no demana cap dada: el saldo només es consulta a la seva pestanya.
-    expect(requests()).toEqual(["GET /api/auth/me", "POST /api/auth/login"]);
+    // «Mis datos» mostra les dades del compte amb què s'ha iniciat sessió, i l'entitat si en té.
+    expect(await screen.findByRole("region", { name: "Datos personales" })).toHaveTextContent("ada@example.com");
+    const entity = screen.queryByRole("region", { name: "Entidad promotora" });
+    if (isPromoter) expect(entity).toHaveTextContent("Promociones Ejemplo SL");
+    else expect(entity).not.toBeInTheDocument();
+    // Obrir «Mi espacio» només demana les dades del compte: el saldo es consulta a la seva pestanya.
+    expect(requests()).toEqual(["GET /api/auth/me", "POST /api/auth/login", "GET /api/auth/me"]);
   });
 });
