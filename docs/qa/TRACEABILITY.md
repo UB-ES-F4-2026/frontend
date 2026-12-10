@@ -453,3 +453,31 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 | c7 | Sí | **Parcial** · `CreateOpportunity.test.tsx` › resumeix l'empresa i la participació i envia l'oportunitat amb l'ap… (+2) | **Parcial** · `CreateOpportunity.integration.test.tsx` › una oportunidad empresarial envía 'business' y no 'real_estate', si… (+2) | **Completa** · `create-business-opportunity.flow.ts` › US06.1.2 c7 · «Revisión» resume la empresa y la participación, y al… (+2) |
 | c8 | Sí | **Parcial** · `CreateOpportunity.test.tsx` › resumeix l'empresa i la participació i envia l'oportunitat amb l'ap… (+1) | **Completa** · `test_opportunities.py` › test_business_initial_contribution_reserves_funds_with_the_new_oppo… (+2) | **Completa** · `create-business-opportunity.flow.ts` › US06.1.2 c8 · La aportación inicial queda reservada: 5.000,00 € y 1… (+1) |
 | c9 | Sí | **Completa** · `CreateOpportunity.test.tsx` › «Volver a mis oportunidades» també demana confirmació abans de sortir (+1) | — | **Parcial** · `create-real-estate-opportunity.flow.ts` › US06.1.1 c8 · «Cancelar» y «Volver a mis oportunidades» piden confi… (+1) |
+
+## US02.4 · Guardar oportunitats per revisar-les
+
+Font: [targeta US02.4](https://trello.com/c/N4WKjDdN), criteris c1–c10 de
+l'exportació de Trello, contrastats amb les issues frontend #119 i #120.
+El flux `e2e/flows/saved-opportunities.flow.ts` es registra a
+`e2e/home.spec.ts`. Els recorreguts principals cobreixen immobles i empreses
+i porten `@smoke`. Cada prova que escriu crea comptes propis; la cartera
+sembrada només es consulta.
+
+| Criteri | Evidència E2E (pas del flux) | Evidència complementària |
+|---|---|---|
+| c1 · Guardar al catàleg | c1: marcador actiu, sense navegar i una sola targeta a la llista | F `SaveOpportunity.test.tsx`; B `test_saved_opportunities_integration.py`: persistència, idempotència i concurrència |
+| c2 · Guardar a la fitxa | c2: marcador actiu a la fitxa i al catàleg, per als dos tipus | F `Opportunities.integration.test.tsx`: respostes antigues no sobreescriuen el marcador |
+| c3 · Sense sessió | c3: catàleg i fitxa redirigeixen al login, zero PUT/DELETE i llista buida en iniciar sessió | F `SaveOpportunity.test.tsx`; B autenticació a `test_saved_opportunities_integration.py` |
+| c4 · Consultar la llista | c4: títol, subtítol, secció seleccionada, marcador i navegació a la fitxa correcta | F `SavedOpportunities.test.tsx`: contingut de la targeta; el flux no és una comparació visual de píxels |
+| c5 · Conservar entre sessions | c5: logout/login amb el mateix compte conserva la targeta i el marcador | B `test_saved_listing_integration.py`: nova sessió conserva la llista |
+| c6 · Eliminar | c6: eliminació des de fitxa, catàleg i llista; sincronització i recàrrega sense marcador | F `SaveOpportunity.test.tsx`, `SavedOpportunities.test.tsx`; B eliminació privada i idempotent |
+| c7 · Ja no admet aportacions | c7: finançades, vençudes i tancades visibles, estat actual, detall accessible i inversió desactivada; eliminar finançades i vençudes d'un compte propi | B `test_saved_listing_integration.py` comprova la transició real d'estat; `test_saved_opportunities_integration.py` i F `SavedOpportunities.test.tsx` comproven eliminar una tancada. No es modifica el compte sembrat |
+| c8 · Cerca i filtres | c8: cerca parcial sense distingir majúscules, filtre combinat, sense coincidències i restabliment | F `SavedOpportunities.test.tsx`; B `test_saved_listing_integration.py`: accents, errades tipogràfiques i cerca limitada a la llista pròpia |
+| c9 · Privacitat | c5/c9: un altre compte veu la seva llista buida; c3/c9: accés anònim redirigit | B `test_saved_opportunities_integration.py`: guardar/eliminar no modifica les relacions d'un altre compte; `test_saved_listing_integration.py`: només dades pròpies |
+| c10 · Llista buida | c10: missatge i enllaç «Explorar oportunidades»; c6: torna a buit en eliminar l'última | F `SavedOpportunities.test.tsx`: estat buit sense caixa |
+
+Els errors recuperables i els clics duplicats de frontend #119 es comproven
+a `SaveOpportunity.test.tsx`; la càrrega i «Reintentar» de #120, a
+`SavedOpportunities.test.tsx`. No es simula l'API als E2E. Aquestes proves
+de component simulen el servei; no s'han de confondre amb els E2E ni amb
+les proves d'integració del backend amb PostgreSQL.
