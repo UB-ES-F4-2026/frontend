@@ -120,7 +120,6 @@ issue o una decisió de producte sobre la targeta.
 | US02.2.1 | «Mapa no disponible» sense coordenades | Es dibuixa un mapa a 0,0 |
 | US02.2.1 | «Viviendas previstas» només per a residencial i mixt | Es mostra sempre, amb «0» quan no n'hi ha |
 | US02.2.1 | «Tipo de inmueble» | No es mostra |
-| US02.2.1 | Galeria amb totes les imatges | Només es veu la portada |
 | US02.2.1 | «Oportunidad no disponible» | Un `404` es presenta com a error de càrrega amb «Reintentar» |
 | US05.2 | c3: capital compromès del resum | Just després d'enviar una oportunitat amb aportació inicial, el resum mostra 0,00 € i la targeta 5.000,00 € |
 | US05.2 | c7: missatge de llista buida | «Aún no has publicado ninguna oportunidad» apareix amb oportunitats pendents a la llista |
@@ -495,6 +494,20 @@ La regressió #111 queda corregida al component compartit dels dos detalls:
 el tancament preval sobre l'objectiu i el termini, i desactiva la inversió.
 Ho cobreixen `OpportunityFundingCard.test.tsx` (inclosa la prioritat entre
 estats) i el pas c7 de `saved-opportunities.flow.ts`.
+
+## BUG04 · Galeria de les oportunitats (#131)
+
+| Criteri | Evidència |
+|---|---|
+| c1 · Imatges de la clau arrel images, en ordre | `RealEstateDetail.integration.test.tsx` i `BusinessDetail.integration.test.tsx`, cas BUG04: dues imatges reals del contracte HTTP; la portada i la imatge del promotor no substitueixen la galeria |
+| c2 · Fletxes segons el nombre d'imatges | `OpportunityGallery.test.tsx`: una imatge sense controls i diverses amb navegació; `RealEstate.test.tsx`: miniatures i teclat |
+| c3 · Control de la vista ampliada | `OpportunityGallery.test.tsx`: anterior torna enrere si hi ha diverses imatges; amb una sola no es mostren fletxes; tancament retorna el focus |
+| c4 · E2E | `opportunity-gallery.flow.ts`: consulta la resposta real, comprova cada imatge, ampliació, controls i focus als dos tipus de detall |
+
+El seed actual retorna una imatge per oportunitat. Els E2E verifiquen aquest
+cas amb backend real i recorren totes les imatges si el seed n'incorpora més.
+La regressió de diverses imatges queda coberta explícitament a la integració
+dels dos detalls i a les proves del component, sense simular l'API als E2E.
 
 ## BUG07 · Detall immobiliari públic (#133)
 
