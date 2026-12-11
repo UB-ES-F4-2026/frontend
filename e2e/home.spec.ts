@@ -1,3 +1,4 @@
+import { registerSavedOpportunitiesFlow } from "./flows/saved-opportunities.flow";
 import { test } from "@playwright/test";
 import { registerMySpaceFlow } from "./flows/my-space.flow";
 import { registerAuthFlow } from "./flows/auth.flow";
@@ -31,6 +32,7 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
 
   // Catàleg i detall
   registerCatalogFlow();
+  registerSavedOpportunitiesFlow();
   registerRealEstateInvestmentFlow();
   registerBusinessDetailFlow();
   registerRealEstateDetailFlow();

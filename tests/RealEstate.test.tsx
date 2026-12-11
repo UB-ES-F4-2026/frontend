@@ -22,6 +22,10 @@ const opportunityState = vi.hoisted(() => ({
   realEstateOpportunity: null as RealEstateOpportunityGetResponse | null,
   fetchRealEstateOpportunity: vi.fn(),
   refreshRealEstateOpportunity: vi.fn(),
+  // Marcador «Guardar» (US02.4): es prova a SaveOpportunity.test.tsx.
+  savingIds: [] as number[],
+  saveError: null as { id: number; message: string } | null,
+  toggleSaved: vi.fn(),
   commitStatus: "idle" as "idle" | "loading" | "success" | "error",
   commitError: null,
   commitDetails: "",
@@ -390,7 +394,7 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("indica 'Plazo finalizado', deshabilita 'Quiero invertir' cuando vence el deadline y limita la barra al 100 %", () => {
+  it("manté 'Financiación completada' després del termini, desactiva la inversió i limita la barra al 100 %", () => {
     nowRef.value = new Date("2027-01-01T00:00:00.000Z").getTime();
     opportunityState.realEstateOpportunity = buildRealEstateOpportunity({
       target_amount_cents: 100_000_00,
@@ -399,7 +403,7 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
 
     renderRealEstateDetail();
 
-    expect(screen.getByText("Plazo finalizado")).toBeInTheDocument();
+    expect(screen.getByText("Financiación completada")).toBeInTheDocument();
     const progressbar = screen.getByRole("progressbar", {
       name: "Capital comprometido respecto al objetivo",
     });

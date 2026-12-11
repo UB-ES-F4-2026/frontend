@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fintechGet, fintechPost } from "../src/service/api";
+import { ApiError, fintechDel, fintechGet, fintechPost, fintechPut } from "../src/service/api";
 import {
+  SAVE_ERRORS,
   useOpportunityStore,
   type BusinessOpportunityGetResponse,
   type CommitmentResult,
@@ -13,6 +14,8 @@ vi.mock("../src/service/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/service/api")>(),
   fintechGet: vi.fn(),
   fintechPost: vi.fn(),
+  fintechPut: vi.fn(),
+  fintechDel: vi.fn(),
 }));
 
 const get = vi.mocked(fintechGet);
@@ -415,5 +418,34 @@ describe("useOpportunityStore: crear una oportunitat", () => {
     useOpportunityStore.getState().resetCreation();
 
     expect(useOpportunityStore.getState()).toMatchObject({ createStatus: "idle", createDetails: "" });
+  });
+});
+
+describe("useOpportunityStore: marcador «Guardar» (US02.4)", () => {
+  it("en guardar actualitza alhora el catàleg i el detall obert de la mateixa oportunitat", async () => {
+    vi.mocked(fintechPut).mockResolvedValue(undefined);
+    useOpportunityStore.setState({
+      opportunities: [{ id: 7, saved: false } as never, { id: 8, saved: false } as never],
+      realEstateOpportunity: { ...detail, saved: false },
+    });
+
+    expect(await useOpportunityStore.getState().toggleSaved(7, true)).toBe(true);
+
+    expect(fintechPut).toHaveBeenCalledWith("/opportunities/7/saved");
+    const state = useOpportunityStore.getState();
+    expect(state.opportunities.map((item) => item.saved)).toEqual([true, false]);
+    expect(state.realEstateOpportunity?.saved).toBe(true);
+    expect(state.savingIds).toEqual([]);
+  });
+
+  it("en treure crida DELETE i, si falla, no canvia l'estat i desa l'error", async () => {
+    vi.mocked(fintechDel).mockRejectedValue(new ApiError("Opportunity could not be removed", 409, null));
+    useOpportunityStore.setState({ opportunities: [{ id: 7, saved: true } as never] });
+
+    expect(await useOpportunityStore.getState().toggleSaved(7, false)).toBe(false);
+
+    expect(fintechDel).toHaveBeenCalledWith("/opportunities/7/saved");
+    expect(useOpportunityStore.getState().opportunities[0].saved).toBe(true);
+    expect(useOpportunityStore.getState().saveError).toEqual({ id: 7, message: SAVE_ERRORS.remove });
   });
 });
