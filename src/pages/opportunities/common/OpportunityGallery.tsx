@@ -164,29 +164,31 @@ const Gallery = ({ images }: { images: GalleryImage[] }) => {
             />
           ))}
         <div className="mt-4 flex items-center justify-between gap-3">
-          <Button
-            isIconOnly
-            variant="secondary"
-            aria-label="Imagen anterior"
-            onPress={() => step(-1)}
-            isDisabled={total < 2}
-            className="size-11 min-w-11 rounded-full"
-          >
-            <Icon name="previous" size={24} />
-          </Button>
+          {total > 1 && (
+            <Button
+              isIconOnly
+              variant="secondary"
+              aria-label="Imagen anterior"
+              onPress={() => step(-1)}
+              className="size-11 min-w-11 rounded-full"
+            >
+              <Icon name="previous" size={24} />
+            </Button>
+          )}
           <p className="text-xs text-muted" aria-live="polite">
             {isFailed ? `${counter} · Imagen no disponible` : counter}
           </p>
-          <Button
-            isIconOnly
-            variant="secondary"
-            aria-label="Imagen siguiente"
-            onPress={() => step(1)}
-            isDisabled={total < 2}
-            className="size-11 min-w-11 rounded-full"
-          >
-            <Icon name="next" size={24} />
-          </Button>
+          {total > 1 && (
+            <Button
+              isIconOnly
+              variant="secondary"
+              aria-label="Imagen siguiente"
+              onPress={() => step(1)}
+              className="size-11 min-w-11 rounded-full"
+            >
+              <Icon name="next" size={24} />
+            </Button>
+          )}
         </div>
       </dialog>
     </figure>

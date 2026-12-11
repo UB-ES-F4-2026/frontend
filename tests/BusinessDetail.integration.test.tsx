@@ -220,3 +220,21 @@ describe("Detalle empresarial: integración de página, store y API", () => {
     expect(screen.getByRole("link", { name: /Volver a oportunidades/ })).toHaveAttribute("href", "/opportunities");
   });
 });
+
+// BUG04: les imatges arriben a l'arrel, no a real_estate ni al perfil del promotor.
+it("BUG04 · mostra tota la galeria de la resposta HTTP en ordre", async () => {
+  const detail = businessDetail();
+  fetchMock.mockResolvedValue(json({ ...detail, images: [
+    { id: 11, url: "/api/images/11", position: 0, content_type: "image/png" },
+    { id: 12, url: "/api/images/12", position: 1, content_type: "image/png" },
+  ] }));
+  const user = userEvent.setup({ delay: null });
+  page();
+  const first = await screen.findByRole("img", { name: `Imagen 1 de ${detail.title}` });
+  expect(first).toHaveAttribute("src", "/api/images/11");
+  await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
+  expect(screen.getByRole("img", { name: `Imagen 2 de ${detail.title}` })).toHaveAttribute("src", "/api/images/12");
+  expect(screen.getByRole("button", { name: "Mostrar imagen 2 de 2" })).toHaveAttribute("aria-current", "true");
+  await user.click(screen.getByRole("button", { name: "Imagen anterior" }));
+  expect(screen.getByRole("img", { name: `Imagen 1 de ${detail.title}` })).toHaveAttribute("src", "/api/images/11");
+});

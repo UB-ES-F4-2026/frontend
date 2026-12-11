@@ -4,6 +4,8 @@ import OpportunityInvestmentButton from "./OpportunityInvestmentButton";
 import { formatCents, formatDateTime, formatRatio, utcOffsetLabel } from "./opportunityFormat";
 
 interface FundingData {
+  status?: string;
+  date_closed?: string | null;
   committed_cents: number;
   target_amount_cents: number;
   minimum_contribution_cents: number | null;
@@ -26,13 +28,16 @@ const OpportunityFundingCard = ({ opportunity, now, onInvest }: OpportunityFundi
   const percentLabel = formatRatio(ratio);
   const fundingClosed = now >= new Date(opportunity.deadline).getTime();
   const targetReached = opportunity.committed_cents >= opportunity.target_amount_cents;
-  // Un termini vençut té prioritat: la financiació ja no estava en curs.
-  const fundingStatus = fundingClosed
-    ? { label: "Plazo finalizado", dot: "bg-muted" }
+  // El tancament explícit impedeix invertir encara que quedin termini i capital.
+  const closed = opportunity.status === "closed" || opportunity.date_closed != null;
+  const fundingStatus = closed
+    ? { label: "Oportunidad cerrada", dot: "bg-muted" }
     : targetReached
       ? { label: "Financiación completada", dot: "bg-success" }
-      : { label: "En financiación", dot: "bg-warning" };
-  const investmentButtonDisabled = targetReached || fundingClosed;
+      : fundingClosed
+        ? { label: "Plazo finalizado", dot: "bg-muted" }
+        : { label: "En financiación", dot: "bg-warning" };
+  const investmentButtonDisabled = closed || targetReached || fundingClosed;
 
   const handleInvestmentButton = () => {
     if (!investmentButtonDisabled) onInvest();

@@ -3,7 +3,7 @@ import type { Opportunity } from "../../src/store/useOpportunityStore";
 
 export const registerRealEstateInvestmentFlow = () => {
   test.describe("Flujo de Oportunidades, Detalle Inmobiliario e Inversión", () => {
-    test("intenta abrir una oportunidad inmobiliaria sin sesión, inicia sesión desde el modal, accede a ella, pulsa invertir e interactúa con el mapa", async ({
+    test("consulta el detalle inmobiliario sin sesión y se identifica para invertir", async ({
       page,
     }) => {
       const uniqueEmail = `inversor.e2e.${Date.now()}@example.com`;
@@ -47,17 +47,18 @@ export const registerRealEstateInvestmentFlow = () => {
         searchTerm = realEstateTitle.split(/\s+/)[0];
       });
 
-      await test.step("2. Pulsar en una oportunidad inmobiliaria sin sesión y abrir el modal", async () => {
-        // Des de la US02.2.2 el detall empresarial és públic: el modal només surt en les immobiliàries.
+      await test.step("BUG07 c1–c3 · Detall públic des del catàleg i per URL; invertir demana sessió", async () => {
         await page.getByText(realEstateTitle, { exact: true }).first().click();
+        const detailUrl = page.url();
+        await expect(page).toHaveURL(new RegExp(`/opportunities/real-estate/${realEstateId}$`));
+        await expect(page.getByRole("heading", { level: 1, name: realEstateTitle })).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.goto(detailUrl);
+        await expect(page.getByRole("heading", { level: 1, name: realEstateTitle })).toBeVisible();
 
-        await expect(
-          page.getByText("Inicia sesión para ver los detalles")
-        ).toBeVisible();
-        await expect(page).toHaveURL(/\/opportunities$/);
-
-        await page.getByRole("button", { name: "Iniciar sesión" }).click();
+        await page.getByRole("button", { name: "Quiero invertir" }).click();
         await expect(page).toHaveURL(/\/login$/);
+        await expect(page.getByRole("dialog", { name: "Comprometer aportación" })).toHaveCount(0);
       });
 
       await test.step("3. Crear cuenta de prueba e iniciar sesión en /login", async () => {
