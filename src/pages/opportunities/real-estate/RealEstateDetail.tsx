@@ -39,6 +39,8 @@ const INTENDED_USE_MAPPING: Record<string, string> = {
 
 const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOpportunityGetResponse }) => {
   const now = useNow();
+  const navigate = useNavigate();
+  const account = useAuthStore((state) => state.active_account);
   const [isContributionOpen, setContributionOpen] = useState(false);
   const refreshRealEstateOpportunity = useOpportunityStore((state) => state.refreshRealEstateOpportunity);
 
@@ -73,7 +75,10 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
         <OpportunityFundingCard
           opportunity={opportunity}
           now={now}
-          onInvest={() => setContributionOpen(true)}
+          onInvest={() => {
+            if (!account) { navigate("/login"); return; }
+            setContributionOpen(true);
+          }}
         />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}
         {isContributionOpen && (
@@ -165,20 +170,9 @@ const RealEstateDetail = () => {
   const fetchRealEstateOpportunity = useOpportunityStore(
     (state) => state.fetchRealEstateOpportunity,
   );
-  const navigate = useNavigate();
-
-  const account = useAuthStore((state) => state.active_account);
-  const isAuthLoading = useAuthStore((state) => state.status);
-
   useEffect(() => {
     if (isValidRoute) void fetchRealEstateOpportunity(id);
   }, [fetchRealEstateOpportunity, isValidRoute, id]);
-
-  useEffect(() => {
-    if (isAuthLoading !== 'idle' && !account) {
-      navigate('/login');
-    }
-  }, [account]);
 
   if (!isValidRoute) {
     return (
