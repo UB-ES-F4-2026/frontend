@@ -190,7 +190,12 @@ const CommitContributionModal = ({ opportunity, onClose, onRefresh }: CommitCont
         });
   // Es recalcula amb cada canvi de l'import, encara que encara no sigui vàlid (p. ex. supera el saldo).
   const typed = parseEuroAmount(amountText);
-  const typedEquity = "cents" in typed && typed.cents > 0 ? equityOf(typed.cents) : null;
+  const typedAmountCents = "cents" in typed ? typed.cents : null;
+  const exceedsRemaining = typedAmountCents !== null && typedAmountCents > remainingCents;
+  const typedEquity =
+    typedAmountCents !== null && typedAmountCents > 0 && !exceedsRemaining
+      ? equityOf(typedAmountCents)
+      : null;
 
   const handleContinue = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -341,12 +346,16 @@ const CommitContributionModal = ({ opportunity, onClose, onRefresh }: CommitCont
                   </TextField>
 
                   {valuationCents !== null && (
-                    <dl className="flex items-center justify-between gap-4 rounded-xl bg-warning/10 px-4 py-3">
+                    <dl className={`flex items-center justify-between gap-4 rounded-xl px-4 py-3 ${exceedsRemaining ? "bg-danger/10" : "bg-warning/10"}`}>
                       <dt className="text-sm text-foreground">
                         Participación estimada
-                        <span className="block text-xs text-muted">Si se alcanza el objetivo de financiación</span>
+                        <span className={`block text-xs ${exceedsRemaining ? "text-danger" : "text-muted"}`}>
+                          {exceedsRemaining
+                            ? `El importe supera los ${formatEuroCents(remainingCents)} pendientes para alcanzar el objetivo.`
+                            : "Si se alcanza el objetivo de financiación"}
+                        </span>
                       </dt>
-                      <dd className="text-base font-semibold tabular-nums text-foreground">
+                      <dd className={`text-base font-semibold tabular-nums ${exceedsRemaining ? "text-danger" : "text-foreground"}`}>
                         {typedEquity !== null ? formatEquityPercent(typedEquity) : "—"}
                       </dd>
                     </dl>
