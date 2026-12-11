@@ -144,6 +144,7 @@ export const registerSavedOpportunitiesFlow = () => {
           await expect(bookmark(page, title)).toHaveAttribute("aria-pressed", "true");
           await detailResponse(page, () => catalogCard(page, title).click());
           unavailable.push(page.url());
+          await expect(page.getByText(status, { exact: true })).toBeVisible();
           await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: "Quiero invertir", exact: true })).toBeDisabled();
           await openSaved(page);

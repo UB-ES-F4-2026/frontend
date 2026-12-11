@@ -112,7 +112,6 @@ issue o una decisió de producte sobre la targeta.
 | US02.2.1 | «Tipo de inmueble» | No es mostra |
 | US02.2.1 | Galeria amb totes les imatges | Només es veu la portada |
 | US02.2.1 | «Oportunidad no disponible» | Un `404` es presenta com a error de càrrega amb «Reintentar» |
-| US02.2.1 / US02.2.2 | Indicador «Oportunidad cerrada» | El detall d'una oportunitat tancada mostra «En financiación» i «Quiero invertir» actiu |
 | US05.2 | c3: capital compromès del resum | Just després d'enviar una oportunitat amb aportació inicial, el resum mostra 0,00 € i la targeta 5.000,00 € |
 | US05.2 | c7: missatge de llista buida | «Aún no has publicado ninguna oportunidad» apareix amb oportunitats pendents a la llista |
 
@@ -481,3 +480,8 @@ a `SaveOpportunity.test.tsx`; la càrrega i «Reintentar» de #120, a
 `SavedOpportunities.test.tsx`. No es simula l'API als E2E. Aquestes proves
 de component simulen el servei; no s'han de confondre amb els E2E ni amb
 les proves d'integració del backend amb PostgreSQL.
+
+La regressió #111 queda corregida al component compartit dels dos detalls:
+el tancament preval sobre l'objectiu i el termini, i desactiva la inversió.
+Ho cobreixen `OpportunityFundingCard.test.tsx` (inclosa la prioritat entre
+estats) i el pas c7 de `saved-opportunities.flow.ts`.
