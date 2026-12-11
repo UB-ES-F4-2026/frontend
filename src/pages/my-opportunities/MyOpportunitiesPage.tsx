@@ -4,11 +4,12 @@ import { Alert, Button, Card, Spinner } from "@heroui/react";
 import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
 import { formatEuroCents } from "../../service/money";
 import { useAuthStore } from "../../store/useAuthStore";
-import { useOpportunityStore } from "../../store/useOpportunityStore";
+import { useOpportunityStore, type PromoterOpportunity } from "../../store/useOpportunityStore";
 import { readCreatedOpportunity } from "./createdOpportunity";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
+import PublishAnnouncementDialog from "./PublishAnnouncementDialog";
 
 const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
@@ -19,6 +20,9 @@ export default function MyOpportunitiesPage() {
   const navigate = useNavigate();
   const [notice] = useState(() => readCreatedOpportunity(location.state));
   const [choosingType, setChoosingType] = useState(false);
+  // Oportunitat del formulari «Publicar novedad» obert (US06.3) i avís en tornar-ne.
+  const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
+  const [announcementPublished, setAnnouncementPublished] = useState(false);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useOpportunityStore((state) => state.myOpportunitiesStatus);
@@ -73,6 +77,20 @@ export default function MyOpportunitiesPage() {
           </div>
         )}
 
+        {/* La regió és sempre al DOM perquè els lectors de pantalla anunciïn l'avís quan hi entra:
+            una regió que apareix ja amb el text no sempre s'anuncia. Buida, el marge negatiu
+            compensa el `gap` de la columna i no ocupa espai. */}
+        <div role="status" className="empty:-mt-6">
+          {announcementPublished && (
+            <Alert status="success">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>Novedad publicada correctamente.</Alert.Description>
+              </Alert.Content>
+            </Alert>
+          )}
+        </div>
+
         {(status === "idle" || status === "loading") && (
           <div role="status" className="flex items-center gap-3 py-12 text-muted">
             <Spinner size="sm" color="current" aria-hidden="true" />
@@ -113,7 +131,13 @@ export default function MyOpportunitiesPage() {
                 <ul className="flex flex-col gap-4">
                   {opportunities.map((opportunity) => (
                     <li key={opportunity.id}>
-                      <MyOpportunityCard opportunity={opportunity} />
+                      <MyOpportunityCard
+                        opportunity={opportunity}
+                        onPublishAnnouncement={(selected) => {
+                          setAnnouncementPublished(false);
+                          setPublishingIn(selected);
+                        }}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -124,6 +148,16 @@ export default function MyOpportunitiesPage() {
       </div>
 
       <OpportunityTypeDialog isOpen={choosingType} onClose={() => setChoosingType(false)} />
+      {publishingIn && (
+        <PublishAnnouncementDialog
+          opportunity={publishingIn}
+          onClose={() => setPublishingIn(null)}
+          onPublished={() => {
+            setPublishingIn(null);
+            setAnnouncementPublished(true);
+          }}
+        />
+      )}
     </div>
   );
 }

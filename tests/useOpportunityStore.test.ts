@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fintechGet, fintechPost } from "../src/service/api";
+import { ApiError, fintechGet, fintechPost, SESSION_EXPIRED } from "../src/service/api";
+import { useAuthStore } from "../src/store/useAuthStore";
 import {
   useOpportunityStore,
   type BusinessOpportunityGetResponse,
@@ -415,5 +416,164 @@ describe("useOpportunityStore: crear una oportunitat", () => {
     useOpportunityStore.getState().resetCreation();
 
     expect(useOpportunityStore.getState()).toMatchObject({ createStatus: "idle", createDetails: "" });
+  });
+});
+
+describe("useOpportunityStore: publicar una novetat (US06.3)", () => {
+  type Settle = { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
+  const draft = { title: "Avance de las obras", message: "Las obras de rehabilitación han comenzado." };
+  const published = { id: 12, opportunity_id: 7, ...draft, published_at: "2026-12-07T18:42:10.123456Z" };
+  const unprocessable = (...fields: string[]) =>
+    new ApiError("HTTP Error 422", 422, {
+      detail: fields.map((field) => ({ type: "string_too_short", loc: ["body", field], msg: "String should have at least 1 character" })),
+    });
+
+  it("envia el títol i el missatge a l'oportunitat i retorna la novetat publicada", async () => {
+    post.mockResolvedValue(published);
+
+    expect(await useOpportunityStore.getState().publishAnnouncement(7, draft)).toEqual(published);
+    expect(post).toHaveBeenCalledWith("/opportunities/7/announcements", draft, { skipSessionRedirect: true });
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "success", publishDetails: "", publishFieldErrors: {} });
+  });
+
+  it("no torna a consultar «Mis oportunidades»: publicar no canvia l'oportunitat", async () => {
+    post.mockResolvedValue(published);
+
+    await useOpportunityStore.getState().publishAnnouncement(7, draft);
+
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("no envia una segona petició mentre la primera està en curs", async () => {
+    let resolve!: (value: unknown) => void;
+    post.mockReturnValue(new Promise((done) => { resolve = done; }));
+
+    const first = useOpportunityStore.getState().publishAnnouncement(7, draft);
+    expect(useOpportunityStore.getState().publishStatus).toBe("loading");
+    expect(await useOpportunityStore.getState().publishAnnouncement(7, draft)).toBeNull();
+    resolve(published);
+    await first;
+
+    expect(post).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["title", { title: "Este campo es obligatorio." }],
+    ["message", { message: "Este campo es obligatorio." }],
+  ])("un 422 del camp %s es mostra sota el camp, sense missatge general", async (field, errors) => {
+    post.mockRejectedValue(unprocessable(field));
+
+    expect(await useOpportunityStore.getState().publishAnnouncement(7, draft)).toBeNull();
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "error", publishDetails: "", publishFieldErrors: errors });
+  });
+
+  it("un 422 amb els dos camps buits marca tots dos camps", async () => {
+    post.mockRejectedValue(unprocessable("title", "message"));
+
+    await useOpportunityStore.getState().publishAnnouncement(7, draft);
+
+    expect(useOpportunityStore.getState().publishFieldErrors).toEqual({
+      title: "Este campo es obligatorio.",
+      message: "Este campo es obligatorio.",
+    });
+  });
+
+  it.each([
+    [new ApiError("Opportunity does not accept announcements", 409, null)],
+    [new ApiError("Opportunity not found", 404, null)],
+    [new ApiError("A promoting entity is required", 403, null)],
+    [new ApiError("HTTP Error 422", 422, { detail: [] })],
+    [new ApiError("Internal Server Error", 500, null)],
+    [new TypeError("Failed to fetch")],
+  ])("l'error %s mostra «No se ha podido publicar la novedad. Inténtalo de nuevo.»", async (error) => {
+    post.mockRejectedValue(error);
+
+    expect(await useOpportunityStore.getState().publishAnnouncement(7, draft)).toBeNull();
+    expect(useOpportunityStore.getState()).toMatchObject({
+      publishStatus: "error",
+      publishDetails: "No se ha podido publicar la novedad. Inténtalo de nuevo.",
+      publishFieldErrors: {},
+    });
+  });
+
+  it("amb la sessió caducada (401) no mostra cap missatge i avisa SessionManager perquè porti al login", async () => {
+    const expired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED, expired);
+    post.mockRejectedValue(new ApiError("Invalid or missing session", 401, null));
+
+    expect(await useOpportunityStore.getState().publishAnnouncement(7, draft)).toBeNull();
+    window.removeEventListener(SESSION_EXPIRED, expired);
+
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "error", publishDetails: "" });
+    expect(expired).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["un èxit", (settle: Settle) => settle.resolve(published)],
+    ["un 401", (settle: Settle) => settle.reject(new ApiError("Invalid or missing session", 401, null))],
+    ["un error", (settle: Settle) => settle.reject(new ApiError("Internal Server Error", 500, null))],
+  ])("%s d'una sessió anterior no expulsa la sessió nova ni toca el formulari", async (_case, finish) => {
+    const expired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED, expired);
+    let settle!: Settle;
+    post.mockReturnValue(new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+    const pending = useOpportunityStore.getState().publishAnnouncement(7, draft);
+
+    // Mentre la petició és en curs, la sessió es tanca i n'entra una altra.
+    useAuthStore.getState().clearSession();
+    useOpportunityStore.setState({ publishStatus: "idle" });
+    finish(settle);
+
+    expect(await pending).toBeNull();
+    window.removeEventListener(SESSION_EXPIRED, expired);
+    expect(expired).not.toHaveBeenCalled();
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "idle", publishDetails: "", publishFieldErrors: {} });
+  });
+
+  it.each([
+    ["un èxit", (settle: Settle) => settle.resolve(published)],
+    ["un error", (settle: Settle) => settle.reject(new ApiError("Internal Server Error", 500, null))],
+  ])("%s que arriba després de tancar el formulari no toca la publicació nova", async (_case, finish) => {
+    // Primera obertura: la petició queda en curs i el formulari es tanca (resetPublication).
+    let first!: Settle;
+    post.mockReturnValueOnce(new Promise((resolve, reject) => { first = { resolve, reject }; }));
+    const stale = useOpportunityStore.getState().publishAnnouncement(7, draft);
+    useOpportunityStore.getState().resetPublication();
+
+    // Segona obertura: una altra petició, també en curs.
+    let second!: Settle;
+    post.mockReturnValueOnce(new Promise((resolve, reject) => { second = { resolve, reject }; }));
+    const current = useOpportunityStore.getState().publishAnnouncement(7, draft);
+    expect(post).toHaveBeenCalledTimes(2);
+
+    finish(first);
+    expect(await stale).toBeNull();
+    // La segona continua en curs: el botó no es reactiva ni apareix cap error aliè.
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "loading", publishDetails: "", publishFieldErrors: {} });
+
+    second.resolve(published);
+    expect(await current).toEqual(published);
+    expect(useOpportunityStore.getState().publishStatus).toBe("success");
+  });
+
+  it("una resposta que arriba després de tancar el formulari el deixa en repòs", async () => {
+    let settle!: Settle;
+    post.mockReturnValue(new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+    const stale = useOpportunityStore.getState().publishAnnouncement(7, draft);
+    useOpportunityStore.getState().resetPublication();
+
+    settle.reject(new ApiError("HTTP Error 422", 422, { detail: [{ loc: ["body", "title"] }] }));
+
+    expect(await stale).toBeNull();
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "idle", publishDetails: "", publishFieldErrors: {} });
+  });
+
+  it("resetPublication deixa la publicació com al principi", async () => {
+    post.mockRejectedValue(unprocessable("title"));
+    await useOpportunityStore.getState().publishAnnouncement(7, draft);
+
+    useOpportunityStore.getState().resetPublication();
+
+    expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "idle", publishDetails: "", publishFieldErrors: {} });
   });
 });

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MyOpportunitiesPage from "../src/pages/my-opportunities/MyOpportunitiesPage";
-import { ApiError, fintechGet } from "../src/service/api";
+import { ApiError, fintechGet, fintechPost } from "../src/service/api";
 import { useAuthStore } from "../src/store/useAuthStore";
 import {
   useOpportunityStore,
@@ -19,6 +19,7 @@ vi.mock("../src/service/api", async (importOriginal) => ({
 }));
 
 const get = vi.mocked(fintechGet);
+const post = vi.mocked(fintechPost);
 const promoter = { id: 2, email: "promotora@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: true };
 
 const opportunity = (overrides: Partial<PromoterOpportunity>): PromoterOpportunity => ({
@@ -33,6 +34,7 @@ const opportunity = (overrides: Partial<PromoterOpportunity>): PromoterOpportuni
   date_published: "2026-11-02T09:00:00Z",
   created_at: "2026-11-01T09:00:00Z",
   is_public: true,
+  can_publish_announcements: true,
   ...overrides,
 });
 
@@ -48,6 +50,7 @@ const PENDING = opportunity({
   date_published: null,
   created_at: "2026-11-12T10:00:00Z",
   is_public: false,
+  can_publish_announcements: false,
 });
 const IN_FUNDING = opportunity({
   id: 7,
@@ -316,5 +319,225 @@ describe("Mis oportunidades: càrrega i errors", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: "Crear oportunidad" })).toBeInTheDocument();
+  });
+});
+
+describe("Mis oportunidades: publicar novedad (US06.3)", () => {
+  const TITLE = "Avance de las obras";
+  const MESSAGE = "Las obras de rehabilitación han comenzado.";
+  const PUBLISHED = { id: 12, opportunity_id: 7, title: TITLE, message: MESSAGE, published_at: "2026-12-07T18:42:10Z" };
+
+  const openForm = async (user: ReturnType<typeof userEvent.setup>, title = "Piso en Girona") => {
+    renderPage();
+    const item = await screen.findByRole("article", { name: title });
+    await user.click(within(item).getByRole("button", { name: `Publicar novedad en ${title}` }));
+    return screen.getByRole("dialog");
+  };
+
+  const fill = async (user: ReturnType<typeof userEvent.setup>, title: string, message: string) => {
+    if (title) await user.type(screen.getByRole("textbox", { name: /Título/ }), title);
+    if (message) await user.type(screen.getByRole("textbox", { name: /Mensaje/ }), message);
+  };
+
+  it("mostra «Publicar novedad» només a les oportunitats que admeten novetats", async () => {
+    response = {
+      ...MOCKUP,
+      opportunities: [PENDING, IN_FUNDING, opportunity({ id: 5, title: "Oficinas cerradas", funding_status: "closed", can_publish_announcements: false })],
+    };
+    renderPage();
+
+    const allowed = await screen.findByRole("article", { name: "Piso en Girona" });
+    expect(within(allowed).getByRole("button", { name: "Publicar novedad en Piso en Girona" })).toHaveTextContent("Publicar novedad");
+    for (const title of ["Local comercial en Sabadell", "Oficinas cerradas"]) {
+      expect(within(screen.getByRole("article", { name: title })).queryByRole("button")).not.toBeInTheDocument();
+    }
+  });
+
+  it("l'acció s'afegeix a la tarjeta sense treure'n cap dada", async () => {
+    renderPage();
+    const item = await screen.findByRole("article", { name: "Piso en Girona" });
+
+    expect(within(item).getByText("Inversores").nextElementSibling).toHaveTextContent(/^14$/);
+    expect(within(item).getByText("Fecha límite")).toBeInTheDocument();
+    expect(within(item).getByRole("progressbar", { name: "Financiación" })).toBeInTheDocument();
+    expect(within(item).getByRole("link", { name: "Piso en Girona" })).toBeInTheDocument();
+  });
+
+  it("obre el formulari amb el nom de l'oportunitat, «Título», «Mensaje», «Cancelar» i «Publicar novedad»", async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+
+    expect(within(dialog).getByRole("heading", { name: "Publicar novedad" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Oportunidad" })).toHaveValue("Piso en Girona");
+    expect(within(dialog).getByRole("textbox", { name: "Oportunidad" })).toHaveAttribute("readonly");
+    expect(within(dialog).getByRole("textbox", { name: /Título/ })).toBeRequired();
+    expect(within(dialog).getByRole("textbox", { name: /Mensaje/ })).toBeRequired();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Publicar novedad" })).toBeInTheDocument();
+  });
+
+  it("limita el títol a 150 caràcters i el missatge a 5000", async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+
+    expect(within(dialog).getByRole("textbox", { name: /Título/ })).toHaveAttribute("maxlength", "150");
+    expect(within(dialog).getByRole("textbox", { name: /Mensaje/ })).toHaveAttribute("maxlength", "5000");
+  });
+
+  it.each([
+    ["sense títol ni missatge", "", "", ["Título", "Mensaje"]],
+    ["sense títol", "", MESSAGE, ["Título"]],
+    ["sense missatge", TITLE, "", ["Mensaje"]],
+    ["amb camps només d'espais", "   ", "   ", ["Título", "Mensaje"]],
+  ])("%s mostra «Este campo es obligatorio.» sota cada camp buit i no publica", async (_case, title, message, invalid) => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user, title, message);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    for (const label of ["Título", "Mensaje"]) {
+      const field = screen.getByRole("textbox", { name: new RegExp(label) });
+      if (invalid.includes(label)) {
+        expect(field).toHaveAttribute("aria-invalid", "true");
+        expect(field).toHaveAccessibleDescription("Este campo es obligatorio.");
+      } else {
+        expect(field).not.toHaveAttribute("aria-invalid", "true");
+      }
+    }
+    expect(screen.getAllByText("Este campo es obligatorio.")).toHaveLength(invalid.length);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("l'error d'un camp desapareix en escriure-hi", async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    await user.type(screen.getByRole("textbox", { name: /Título/ }), "A");
+
+    expect(screen.getAllByText("Este campo es obligatorio.")).toHaveLength(1);
+  });
+
+  it("publica el títol i el missatge sense espais als extrems i torna a la llista amb «Novedad publicada correctamente.»", async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValue(PUBLISHED);
+    await openForm(user);
+    await fill(user, `  ${TITLE} `, `${MESSAGE}  `);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(post).toHaveBeenCalledExactlyOnceWith("/opportunities/7/announcements", { title: TITLE, message: MESSAGE }, { skipSessionRedirect: true });
+    expect((await screen.findByText("Novedad publicada correctamente.")).closest("[role='status']")).not.toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mis oportunidades" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-opportunities$/);
+  });
+
+  it("l'avís entra a una regió `status` que ja existia, perquè els lectors de pantalla l'anunciïn", async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValue(PUBLISHED);
+    renderPage();
+    await screen.findByRole("article", { name: "Piso en Girona" });
+    // L'única regió `status` buida de la pàgina és la de l'avís.
+    const [region, ...others] = screen.getAllByRole("status").filter((element) => element.childNodes.length === 0);
+    expect(others).toHaveLength(0);
+    expect(region).toBeEmptyDOMElement();
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad en Piso en Girona" }));
+    await fill(user, TITLE, MESSAGE);
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(await within(region).findByText("Novedad publicada correctamente.")).toBeInTheDocument();
+    expect(region).toBeInTheDocument();
+  });
+
+  it("mentre es publica bloqueja els botons i no envia dues vegades", async () => {
+    const user = userEvent.setup();
+    let resolve!: (value: unknown) => void;
+    post.mockReturnValue(new Promise((done) => { resolve = done; }));
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(screen.getByRole("form", { name: "Publicar novedad" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Publicando…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    await user.keyboard("{Enter}");
+    resolve(PUBLISHED);
+
+    expect(await screen.findByText("Novedad publicada correctamente.")).toBeInTheDocument();
+    expect(post).toHaveBeenCalledOnce();
+  });
+
+  it("si la publicació falla, mostra l'error i conserva el títol i el missatge", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValue(new ApiError("Opportunity does not accept announcements", 409, null));
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
+      "No se ha podido publicar la novedad. Inténtalo de nuevo.",
+    );
+    expect(screen.getByRole("textbox", { name: /Título/ })).toHaveValue(TITLE);
+    expect(screen.getByRole("textbox", { name: /Mensaje/ })).toHaveValue(MESSAGE);
+    expect(screen.queryByText("Novedad publicada correctamente.")).not.toBeInTheDocument();
+  });
+
+  it("després d'un error es pot tornar a publicar el mateix formulari", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValueOnce(new ApiError("Internal Server Error", 500, null)).mockResolvedValueOnce(PUBLISHED);
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+    await within(screen.getByRole("dialog")).findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(await screen.findByText("Novedad publicada correctamente.")).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith("/opportunities/7/announcements", { title: TITLE, message: MESSAGE }, { skipSessionRedirect: true });
+  });
+
+  it("un 422 del backend marca el camp rebutjat amb «Este campo es obligatorio.»", async () => {
+    const user = userEvent.setup();
+    post.mockRejectedValue(new ApiError("HTTP Error 422", 422, { detail: [{ loc: ["body", "message"], msg: "String should have at least 1 character" }] }));
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+    expect(await screen.findByText("Este campo es obligatorio.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Mensaje/ })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox", { name: /Título/ })).not.toHaveAttribute("aria-invalid", "true");
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("«Cancelar» torna a la llista sense publicar res", async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Piso en Girona" })).toBeInTheDocument();
+    expect(screen.queryByText("Novedad publicada correctamente.")).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("en tornar a obrir-lo després de cancel·lar, el formulari és buit", async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user, TITLE, MESSAGE);
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await user.click(screen.getByRole("button", { name: "Publicar novedad en Piso en Girona" }));
+
+    expect(screen.getByRole("textbox", { name: /Título/ })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: /Mensaje/ })).toHaveValue("");
   });
 });
