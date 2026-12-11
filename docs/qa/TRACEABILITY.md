@@ -117,7 +117,6 @@ issue o una decisió de producte sobre la targeta.
 | US02.3.1 | CA04: `%` i `_` es cerquen literalment | Es descarten com a puntuació |
 | US02.3.1 | CA08: «Limpiar búsqueda» | No hi ha cap control amb aquest text |
 | US02.3.1 | CA12: «Reintentar» conserva la cerca | Torna a demanar el catàleg sense filtres mentre el camp i el selector encara els mostren |
-| US02.2.1 | Detall consultable sense sessió | Des del catàleg un visitant rep «Inicia sesión para ver los detalles»; l'enllaç directe sí que el mostra |
 | US02.2.1 | «Mapa no disponible» sense coordenades | Es dibuixa un mapa a 0,0 |
 | US02.2.1 | «Viviendas previstas» només per a residencial i mixt | Es mostra sempre, amb «0» quan no n'hi ha |
 | US02.2.1 | «Tipo de inmueble» | No es mostra |
@@ -496,3 +495,11 @@ La regressió #111 queda corregida al component compartit dels dos detalls:
 el tancament preval sobre l'objectiu i el termini, i desactiva la inversió.
 Ho cobreixen `OpportunityFundingCard.test.tsx` (inclosa la prioritat entre
 estats) i el pas c7 de `saved-opportunities.flow.ts`.
+
+## BUG07 · Detall immobiliari públic (#133)
+
+| Criteri | Evidència |
+|---|---|
+| c1–c2 · Consulta pública sense modal | `RealEstate.test.tsx` i `Opportunities.integration.test.tsx`: accés directe i des de la targeta sense sessió |
+| c3 · Invertir requereix sessió | Mateixos fitxers: «Quiero invertir» porta al login sense obrir el formulari |
+| c4 · Regressió E2E | `real-estate-investment.flow.ts`, pas BUG07 c1–c3: catàleg, accés directe i login per invertir; amb sessió es conserva el formulari |
