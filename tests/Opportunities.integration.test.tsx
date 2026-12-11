@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -322,21 +322,20 @@ const app = () => render(
 );
 
 describe("Catàleg d'oportunitats: de la targeta al detall segons el tipus i la sessió", () => {
-  it("un visitant que tria una oportunitat immobiliària veu el diàleg d'inici de sessió i no es demana el detall", async () => {
-    serve({ "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]) });
+  it("BUG07: un visitant consulta el detall immobiliari i només inicia sessió per invertir", async () => {
+    serve({
+      "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]),
+      "GET /api/opportunities/1": () => jsonResponse(pisoDetail()),
+    });
     const user = userEvent.setup({ delay: null });
-
     app();
     await user.click(await screen.findByText("Piso en Girona"));
-
-    const dialog = await screen.findByRole("dialog", { name: "Inicia sesión para ver los detalles" });
-    expect(requests()).toEqual(["GET /api/opportunities"]);
-
-    await user.click(within(dialog).getByRole("button", { name: "Iniciar sesión" }));
-
-    expect(await screen.findByRole("heading", { level: 1, name: "Iniciar sesión" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Correo electrónico")).toBeInTheDocument();
-    expect(requests()).toEqual(["GET /api/opportunities"]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Piso en Girona" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
+    await user.click(screen.getByRole("button", { name: "Quiero invertir" }));
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
   });
 
   it("un visitant que tria una oportunitat empresarial obre el seu detall sense cap diàleg", async () => {

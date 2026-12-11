@@ -1,5 +1,16 @@
 # Traçabilitat: criteris d'acceptació → proves
 
+## BUG05 · Participació estimada amb import no vàlid (#130)
+
+| Criteri | Evidència |
+|---|---|
+| Import superior al pendent: targeta vermella sense percentatge | `CommitInvestment.test.tsx` › «si l'import supera el pendent, informa a la targeta i amaga la participació estimada»; inclou recuperar l'estimació amb un import igual al pendent |
+| «Continuar» conserva l'error de validació | `CommitInvestment.test.tsx` › «amb un import superior al pendent, «Continuar» conserva l'error vermell de validació» |
+| Proves de regressió | Mateix fitxer: estimació inicial, canvis d'import, import buit, mínim i saldo insuficient |
+
+La validació de la targeta és de component amb servei simulat. No requereix
+cap canvi de contracte amb el backend.
+
 Per a cada història d'usuari implementada a `dev`, quina prova cobreix cada
 criteri i a quina capa. Els criteris són els de les targetes del Trello; els
 números (`c1`, `CA04`) són els de cada targeta.
@@ -106,7 +117,6 @@ issue o una decisió de producte sobre la targeta.
 | US02.3.1 | CA04: `%` i `_` es cerquen literalment | Es descarten com a puntuació |
 | US02.3.1 | CA08: «Limpiar búsqueda» | No hi ha cap control amb aquest text |
 | US02.3.1 | CA12: «Reintentar» conserva la cerca | Torna a demanar el catàleg sense filtres mentre el camp i el selector encara els mostren |
-| US02.2.1 | Detall consultable sense sessió | Des del catàleg un visitant rep «Inicia sesión para ver los detalles»; l'enllaç directe sí que el mostra |
 | US02.2.1 | «Mapa no disponible» sense coordenades | Es dibuixa un mapa a 0,0 |
 | US02.2.1 | «Viviendas previstas» només per a residencial i mixt | Es mostra sempre, amb «0» quan no n'hi ha |
 | US02.2.1 | «Tipo de inmueble» | No es mostra |
@@ -498,3 +508,11 @@ El seed actual retorna una imatge per oportunitat. Els E2E verifiquen aquest
 cas amb backend real i recorren totes les imatges si el seed n'incorpora més.
 La regressió de diverses imatges queda coberta explícitament a la integració
 dels dos detalls i a les proves del component, sense simular l'API als E2E.
+
+## BUG07 · Detall immobiliari públic (#133)
+
+| Criteri | Evidència |
+|---|---|
+| c1–c2 · Consulta pública sense modal | `RealEstate.test.tsx` i `Opportunities.integration.test.tsx`: accés directe i des de la targeta sense sessió |
+| c3 · Invertir requereix sessió | Mateixos fitxers: «Quiero invertir» porta al login sense obrir el formulari |
+| c4 · Regressió E2E | `real-estate-investment.flow.ts`, pas BUG07 c1–c3: catàleg, accés directe i login per invertir; amb sessió es conserva el formulari |
