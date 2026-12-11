@@ -1,5 +1,16 @@
 # Traçabilitat: criteris d'acceptació → proves
 
+## BUG05 · Participació estimada amb import no vàlid (#130)
+
+| Criteri | Evidència |
+|---|---|
+| Import superior al pendent: targeta vermella sense percentatge | `CommitInvestment.test.tsx` › «si l'import supera el pendent, informa a la targeta i amaga la participació estimada»; inclou recuperar l'estimació amb un import igual al pendent |
+| «Continuar» conserva l'error de validació | `CommitInvestment.test.tsx` › «amb un import superior al pendent, «Continuar» conserva l'error vermell de validació» |
+| Proves de regressió | Mateix fitxer: estimació inicial, canvis d'import, import buit, mínim i saldo insuficient |
+
+La validació de la targeta és de component amb servei simulat. No requereix
+cap canvi de contracte amb el backend.
+
 Per a cada història d'usuari implementada a `dev`, quina prova cobreix cada
 criteri i a quina capa. Els criteris són els de les targetes del Trello; els
 números (`c1`, `CA04`) són els de cada targeta.
