@@ -15,3 +15,7 @@ export const readCreatedOpportunity = (state: unknown): CreatedOpportunityNotice
     initialContributionCents: typeof cents === "number" && Number.isSafeInteger(cents) && cents > 0 ? cents : null,
   };
 };
+
+// Avís de l'edició (US06.2): «Cambios guardados correctamente.».
+export const readEditedOpportunity = (state: unknown): boolean =>
+  typeof state === "object" && state !== null && "editedOpportunity" in state && state.editedOpportunity === true;
