@@ -10,6 +10,10 @@ const state = vi.hoisted(() => ({
   details: "",
   opportunities: [] as ReturnType<typeof buildOpportunity>[],
   fetchOpportunities: vi.fn(),
+  // Marcador «Guardar» (US02.4): es prova a SaveOpportunity.test.tsx.
+  savingIds: [] as number[],
+  saveError: null as { id: number; message: string } | null,
+  toggleSaved: vi.fn(),
 }));
 
 vi.mock("../src/store/useOpportunityStore", () => ({

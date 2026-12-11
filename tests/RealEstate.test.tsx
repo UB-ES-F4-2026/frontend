@@ -22,6 +22,10 @@ const opportunityState = vi.hoisted(() => ({
   realEstateOpportunity: null as RealEstateOpportunityGetResponse | null,
   fetchRealEstateOpportunity: vi.fn(),
   refreshRealEstateOpportunity: vi.fn(),
+  // Marcador «Guardar» (US02.4): es prova a SaveOpportunity.test.tsx.
+  savingIds: [] as number[],
+  saveError: null as { id: number; message: string } | null,
+  toggleSaved: vi.fn(),
   commitStatus: "idle" as "idle" | "loading" | "success" | "error",
   commitError: null,
   commitDetails: "",
@@ -29,7 +33,7 @@ const opportunityState = vi.hoisted(() => ({
   resetCommitment: vi.fn(),
 }));
 
-// Estado simulado de useAuthStore (para probar protección de ruta, acceso desde OpportunityCard y modal)
+// Estat d'autenticació simulat: consulta pública i inici de sessió per invertir.
 const authState = vi.hoisted(() => ({
   status: "idle" as "idle" | "loading" | "success" | "error",
   details: "",
@@ -187,16 +191,15 @@ describe("RealEstateDetail - Enrutado, protección de sesión, estados de carga 
     },
   );
 
-  it("redirige a /login cuando el estado de autenticación no es 'idle' y no hay sesión activa", async () => {
+  it("BUG07: el detall és públic i invertir sense sessió porta al login", async () => {
     authState.status = "error";
     authState.active_account = null;
-
+    const user = userEvent.setup();
     renderRealEstateDetail("/opportunities/real-estate/23");
-
-    expect(
-      await screen.findByRole("heading", { name: "Página simulada: login" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+    expect(screen.getByRole("heading", { level: 1, name: "Rehabilitación Residencial Eixample" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Quiero invertir" }));
+    expect(await screen.findByRole("heading", { name: "Página simulada: login" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("no redirige a /login mientras el estado de autenticación está en 'idle' aunque aún no haya cuenta", () => {
@@ -390,7 +393,7 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("indica 'Plazo finalizado', deshabilita 'Quiero invertir' cuando vence el deadline y limita la barra al 100 %", () => {
+  it("manté 'Financiación completada' després del termini, desactiva la inversió i limita la barra al 100 %", () => {
     nowRef.value = new Date("2027-01-01T00:00:00.000Z").getTime();
     opportunityState.realEstateOpportunity = buildRealEstateOpportunity({
       target_amount_cents: 100_000_00,
@@ -399,7 +402,7 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
 
     renderRealEstateDetail();
 
-    expect(screen.getByText("Plazo finalizado")).toBeInTheDocument();
+    expect(screen.getByText("Financiación completada")).toBeInTheDocument();
     const progressbar = screen.getByRole("progressbar", {
       name: "Capital comprometido respecto al objetivo",
     });
@@ -589,7 +592,7 @@ describe("RealEstateDetail - Galería de imágenes (OpportunityGallery)", () => 
   });
 });
 
-describe("Acceso al detalle desde OpportunityCard y LoginToViewDetailModal", () => {
+describe("Accés públic al detall des de OpportunityCard", () => {
   const sampleRealEstateCard: Opportunity = {
     id: 23,
     user_id: 10,
@@ -628,35 +631,13 @@ describe("Acceso al detalle desde OpportunityCard y LoginToViewDetailModal", () 
     );
   }
 
-  it("abre el modal de inicio de sesión si el usuario no está autenticado y permite ir a /login o /register", async () => {
+  it("BUG07: la targeta immobiliària obre el detall sense sessió ni modal", async () => {
     authState.active_account = null;
     const user = userEvent.setup();
     renderCardWithRoutes();
-
     await user.click(screen.getByText("Rehabilitación Residencial Eixample"));
-
-    expect(
-      await screen.findByText("Inicia sesión para ver los detalles"),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/opportunities$/);
-
-    await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
-    expect(await screen.findByRole("heading", { name: "Página simulada: login" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
-  });
-
-  it("redirige a /register al pulsar 'Crear cuenta' en el modal de acceso al detalle", async () => {
-    authState.active_account = null;
-    const user = userEvent.setup();
-    renderCardWithRoutes();
-
-    await user.click(screen.getByText("Rehabilitación Residencial Eixample"));
-    await user.click(await screen.findByRole("button", { name: "Crear cuenta" }));
-
-    expect(
-      await screen.findByRole("heading", { name: "Página simulada: registro" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/register$/);
+    expect(await screen.findByRole("heading", { name: "Página simulada: detalle inmobiliario" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("navega a /opportunities/real-estate/:id cuando el usuario tiene sesión iniciada", async () => {

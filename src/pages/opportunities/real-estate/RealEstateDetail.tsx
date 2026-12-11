@@ -14,6 +14,8 @@ import LocationMap from "../common/OpportunityLocationMap";
 import OpportunityBackLink from "../common/OpportunityBackLink";
 import OpportunityFundingCard from "../common/OpportunityFundingCard";
 import OpportunityOverview from "../common/OpportunityOverview";
+import SaveOpportunityButton from "../common/SaveOpportunityButton";
+import { showsSaveButton } from "../common/opportunityStatus";
 import OpportunityPromoterSection from "../common/OpportunityPromoterSection";
 import OpportunityStateMessage from "../common/OpportunityStateMessage";
 import OpportunityTimeline from "../common/OpportunityTimeline";
@@ -37,6 +39,8 @@ const INTENDED_USE_MAPPING: Record<string, string> = {
 
 const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOpportunityGetResponse }) => {
   const now = useNow();
+  const navigate = useNavigate();
+  const account = useAuthStore((state) => state.active_account);
   const [isContributionOpen, setContributionOpen] = useState(false);
   const refreshRealEstateOpportunity = useOpportunityStore((state) => state.refreshRealEstateOpportunity);
 
@@ -62,11 +66,19 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
         location={opportunity.location}
         intro={intro}
         images={galleryImages}
+        titleAction={
+          showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
+            <SaveOpportunityButton opportunityId={opportunity.id} title={opportunity.title} saved={opportunity.saved ?? false} />
+          )
+        }
       >
         <OpportunityFundingCard
           opportunity={opportunity}
           now={now}
-          onInvest={() => setContributionOpen(true)}
+          onInvest={() => {
+            if (!account) { navigate("/login"); return; }
+            setContributionOpen(true);
+          }}
         />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}
         {isContributionOpen && (
@@ -158,20 +170,9 @@ const RealEstateDetail = () => {
   const fetchRealEstateOpportunity = useOpportunityStore(
     (state) => state.fetchRealEstateOpportunity,
   );
-  const navigate = useNavigate();
-
-  const account = useAuthStore((state) => state.active_account);
-  const isAuthLoading = useAuthStore((state) => state.status);
-
   useEffect(() => {
     if (isValidRoute) void fetchRealEstateOpportunity(id);
   }, [fetchRealEstateOpportunity, isValidRoute, id]);
-
-  useEffect(() => {
-    if (isAuthLoading !== 'idle' && !account) {
-      navigate('/login');
-    }
-  }, [account]);
 
   if (!isValidRoute) {
     return (
