@@ -12,7 +12,7 @@ import {
   type ModerationOpportunityDetail,
   type PendingAcquisition,
 } from "../src/store/useModerationStore";
-import type { BusinessOpportunityGetResponse, RealEstateOpportunityGetResponse } from "../src/store/useOpportunityStore";
+import { GIRONA, BIOPACK, realEstateDetail, businessDetail } from "./support/moderation";
 
 // Pàgina, guarda de rutes, detall i store reals; només simulem les crides a l'API.
 vi.mock("../src/service/api", async (importOriginal) => ({
@@ -24,75 +24,6 @@ const get = vi.mocked(fintechGet);
 
 const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: false };
-
-// Les adquisicions del mockup.
-const GIRONA: PendingAcquisition = { id: 7, title: "Piso en Girona", type: "real_estate", target_amount_cents: 300_000_00, committed_cents: 300_000_00 };
-const BIOPACK: PendingAcquisition = { id: 44, title: "Expansión BioPack", type: "equity", target_amount_cents: 150_000_00, committed_cents: 150_000_00 };
-
-const realEstateDetail: RealEstateOpportunityGetResponse = {
-  id: 7,
-  user_id: 10,
-  type: "real_estate",
-  status: "published",
-  title: "Piso en Girona",
-  description: "Adquisición de un piso en el centro.\n\nZona céntrica con buena demanda de alquiler.",
-  location: "Girona, Cataluña",
-  cover_image_url: null,
-  target_amount_cents: 300_000_00,
-  committed_cents: 300_000_00,
-  minimum_contribution_cents: 500_00,
-  deadline: "2026-12-15T18:30:00.000Z",
-  date_published: "2026-10-01T09:00:00.000Z",
-  date_closed: null,
-  created_at: "2026-09-25T10:00:00.000Z",
-  updated_at: "2026-10-01T09:00:00.000Z",
-  server_time: "2026-11-09T12:00:00.000Z",
-  promoter: {
-    user_id: 10,
-    legal_name: "Promociones Mediterráneo S.L.",
-    image_url: null,
-    published_projects_count: 14,
-    experience_years: 12,
-    location: "Girona",
-  },
-  real_estate: {
-    purpose: "acquisition",
-    intended_use: "rental",
-    asset_type: "residential",
-    surface_m2: 90,
-    planned_housing_units: 1,
-    estimated_works_end: null,
-    estimated_rental_start: null,
-    public_latitude: null,
-    public_longitude: null,
-    images: [],
-  },
-};
-
-const businessDetail: BusinessOpportunityGetResponse = {
-  id: 44,
-  type: "equity",
-  status: "published",
-  title: "Expansión BioPack",
-  description: "Envases compostables.",
-  location: "Sabadell, Barcelona, España",
-  cover_image_url: null,
-  target_amount_cents: 150_000_00,
-  committed_cents: 150_000_00,
-  minimum_contribution_cents: 250_00,
-  date_published: "2026-11-02T09:00:00.000Z",
-  deadline: "2026-12-15T22:59:00.000Z",
-  server_time: "2026-11-22T12:00:00.000Z",
-  promoter: {
-    user_id: 10,
-    legal_name: "BioPack Solutions SL",
-    image_url: null,
-    published_projects_count: 2,
-    experience_years: 6,
-    location: "Sabadell, Barcelona, España",
-  },
-  business: { sector: "energy", phase: "growth", pre_investment_valuation_cents: 1_350_000_00, equity_offered: "10" },
-};
 
 let list: PendingAcquisition[] | Error;
 let details: Record<number, ModerationOpportunityDetail | Error>;

@@ -485,3 +485,21 @@ La regressió #111 queda corregida al component compartit dels dos detalls:
 el tancament preval sobre l'objectiu i el termini, i desactiva la inversió.
 Ho cobreixen `OpportunityFundingCard.test.tsx` (inclosa la prioritat entre
 estats) i el pas c7 de `saved-opportunities.flow.ts`.
+
+## US07.2 · Adquisicions pendents (#127)
+
+Identificadors CA segons l'ordre dels criteris de la issue #127.
+
+| Criteri | E2E `pending-acquisitions.flow.ts` | Integració i unitàries |
+|---|---|---|
+| CA1 · Títol, subtítol, nom, tipus i imports | CA1 · llista real del seed | `PendingAcquisitions.test.tsx`, `PendingAcquisitions.integration.test.tsx` |
+| CA2 · Detall superposat de consulta, creu i desplaçament | CA2 · mòbil i escriptori, consulta i tancament | `PendingAcquisitions.test.tsx` (desplaçament), integració (dos tipus) |
+| CA3 · Estat buit | — | Integració: llista buida després de reintentar |
+| CA4 · Error i reintent | — | Integració: càrrega, error i recuperació de llista i detall |
+| CA5 · Volver al panel | CA5 · tornada al panell real | `PendingAcquisitions.test.tsx` |
+| CA6 · Accés denegat sense missatge | CA6 · visitant i inversora, API 403 | Integració: no moderador, 401 i 403 en llista i detall |
+| CA7 · Proves de llista, detall, buit i accés | Flux registrat a `home.spec.ts` | `PendingAcquisitions.integration.test.tsx`, `useModerationStore.test.ts` |
+
+La moderadora i la inversora del seed són de només lectura; el flux no completa
+adquisicions, no altera imports i no afirma recomptes globals que altres fluxos
+puguin canviar. La resta de fluxos mantenen les seves oportunitats pròpies.

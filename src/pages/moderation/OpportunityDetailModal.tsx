@@ -1,6 +1,7 @@
 import { useEffect } from "react";
+import { Navigate } from "react-router";
 import { Button, Modal, Spinner } from "@heroui/react";
-import { useModerationStore, type ModerationOpportunityDetail } from "../../store/useModerationStore";
+import { MODERATION_FORBIDDEN, useModerationStore, type ModerationOpportunityDetail } from "../../store/useModerationStore";
 import type { RealEstateOpportunityGetResponse } from "../../store/useOpportunityStore";
 import { BusinessDetailContent } from "../opportunities/business/BusinessDetail";
 import { RealEstateDetailContent } from "../opportunities/real-estate/RealEstateDetail";
@@ -27,6 +28,9 @@ export default function OpportunityDetailModal({ opportunityId, onClose }: Oppor
     void fetchDetail(opportunityId);
     return closeDetail;
   }, [opportunityId, fetchDetail, closeDetail]);
+
+  // El servidor és qui confirma els permisos, també si han canviat amb el diàleg obert.
+  if (status === "error" && error === MODERATION_FORBIDDEN) return <Navigate to="/" replace />;
 
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => { if (!open) onClose(); }}>

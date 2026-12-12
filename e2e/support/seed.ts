@@ -9,6 +9,7 @@
 import { E2E_PASSWORD } from "./accounts";
 
 export const SEEDED_INVESTOR = { email: "inversora.e2e@fintech.com", password: E2E_PASSWORD };
+export const SEEDED_MODERATOR = { email: "moderadora.e2e@fintech.com", password: E2E_PASSWORD };
 export const SEEDED_PROMOTER = {
   email: "promotora.e2e@fintech.com",
   password: E2E_PASSWORD,
