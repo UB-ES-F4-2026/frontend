@@ -15,8 +15,9 @@ interface FundingData {
 interface OpportunityFundingCardProps {
   opportunity: FundingData;
   now: number;
-  // Només es crida si el botó «Quiero invertir» està actiu.
-  onInvest: () => void;
+  // Només es crida si el botó «Quiero invertir» està actiu. Sense, la targeta és només de consulta
+  // (detall a moderació, US07.2) i no mostra el botó.
+  onInvest?: () => void;
 }
 
 const OpportunityFundingCard = ({ opportunity, now, onInvest }: OpportunityFundingCardProps) => {
@@ -40,7 +41,7 @@ const OpportunityFundingCard = ({ opportunity, now, onInvest }: OpportunityFundi
   const investmentButtonDisabled = closed || targetReached || fundingClosed;
 
   const handleInvestmentButton = () => {
-    if (!investmentButtonDisabled) onInvest();
+    if (!investmentButtonDisabled) onInvest?.();
   };
 
   return (
@@ -103,12 +104,14 @@ const OpportunityFundingCard = ({ opportunity, now, onInvest }: OpportunityFundi
           </div>
         )}
       </dl>
-      <dl className="mt-5 border-t border-border pt-4">
-        <OpportunityInvestmentButton
-          disabled={investmentButtonDisabled}
-          investmentHandler={handleInvestmentButton}
-        />
-      </dl>
+      {onInvest && (
+        <dl className="mt-5 border-t border-border pt-4">
+          <OpportunityInvestmentButton
+            disabled={investmentButtonDisabled}
+            investmentHandler={handleInvestmentButton}
+          />
+        </dl>
+      )}
     </Card>
   );
 };

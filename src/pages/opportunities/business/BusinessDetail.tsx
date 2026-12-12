@@ -29,7 +29,13 @@ import {
   splitDescription,
 } from "../common/opportunityFormat";
 
-const BusinessDetailContent = ({ opportunity }: { opportunity: BusinessOpportunityGetResponse }) => {
+interface BusinessDetailContentProps {
+  opportunity: BusinessOpportunityGetResponse;
+  // Només de consulta (detall a moderació, US07.2): sense tornada, marcador ni «Quiero invertir».
+  readOnly?: boolean;
+}
+
+export const BusinessDetailContent = ({ opportunity, readOnly = false }: BusinessDetailContentProps) => {
   const now = useNow();
   const navigate = useNavigate();
   const account = useAuthStore((state) => state.active_account);
@@ -59,8 +65,8 @@ const BusinessDetailContent = ({ opportunity }: { opportunity: BusinessOpportuni
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-5 pt-5 pb-14 sm:px-10">
-      <OpportunityBackLink />
+    <div className={readOnly ? "w-full" : "mx-auto w-full max-w-[1240px] px-5 pt-5 pb-14 sm:px-10"}>
+      {!readOnly && <OpportunityBackLink />}
 
       <OpportunityOverview
         id={opportunity.id}
@@ -69,14 +75,14 @@ const BusinessDetailContent = ({ opportunity }: { opportunity: BusinessOpportuni
         intro={intro}
         images={galleryImages}
         titleAction={
-          showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
+          !readOnly && showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
             <SaveOpportunityButton opportunityId={opportunity.id} title={opportunity.title} saved={opportunity.saved ?? false} />
           )
         }
       >
-        <OpportunityFundingCard opportunity={opportunity} now={now} onInvest={handleInvest} />
+        <OpportunityFundingCard opportunity={opportunity} now={now} onInvest={readOnly ? undefined : handleInvest} />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}
-        {isInvestmentOpen && (
+        {!readOnly && isInvestmentOpen && (
           <CommitContributionModal
             opportunity={opportunity}
             onClose={() => setInvestmentOpen(false)}

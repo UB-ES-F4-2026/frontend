@@ -21,6 +21,7 @@ import MyDataPage from "../pages/my-data/MyDataPage";
 import SavedOpportunitiesPage from "../pages/saved-opportunities/SavedOpportunitiesPage";
 import ModerationPanelPage from "../pages/moderation/ModerationPanelPage";
 import ModerationSectionPage from "../pages/moderation/ModerationSectionPage";
+import PendingAcquisitionsPage from "../pages/moderation/PendingAcquisitionsPage";
 
 import { useAuthStore } from "../store/useAuthStore";
 
@@ -65,10 +66,8 @@ export default function App() {
             path="/moderation/reviews"
             element={<RequireAuth moderator><ModerationSectionPage key="reviews" activity="pending_review" /></RequireAuth>}
           />
-          <Route
-            path="/moderation/acquisitions"
-            element={<RequireAuth moderator><ModerationSectionPage key="acquisitions" activity="pending_acquisition" /></RequireAuth>}
-          />
+          {/* US07.2: l'accés directe d'un compte sense permisos es denega sense cap missatge. */}
+          <Route path="/moderation/acquisitions" element={<RequireAuth moderator quiet><PendingAcquisitionsPage /></RequireAuth>} />
           <Route
             path="/moderation/failed-campaigns"
             element={<RequireAuth moderator><ModerationSectionPage key="failed" activity="failed_campaign" /></RequireAuth>}

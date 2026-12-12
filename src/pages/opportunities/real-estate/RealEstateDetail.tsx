@@ -37,7 +37,13 @@ const INTENDED_USE_MAPPING: Record<string, string> = {
   own_use: "Uso propio"
 };
 
-const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOpportunityGetResponse }) => {
+interface RealEstateDetailContentProps {
+  opportunity: RealEstateOpportunityGetResponse;
+  // Només de consulta (detall a moderació, US07.2): sense tornada, marcador ni «Quiero invertir».
+  readOnly?: boolean;
+}
+
+export const RealEstateDetailContent = ({ opportunity, readOnly = false }: RealEstateDetailContentProps) => {
   const now = useNow();
   const [isContributionOpen, setContributionOpen] = useState(false);
   const refreshRealEstateOpportunity = useOpportunityStore((state) => state.refreshRealEstateOpportunity);
@@ -55,8 +61,8 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
   ].filter((item): item is { label: string; date: string } => item.date !== null);
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-5 pt-5 pb-14 sm:px-10">
-      <OpportunityBackLink />
+    <div className={readOnly ? "w-full" : "mx-auto w-full max-w-[1240px] px-5 pt-5 pb-14 sm:px-10"}>
+      {!readOnly && <OpportunityBackLink />}
 
       <OpportunityOverview
         id={opportunity.id}
@@ -65,7 +71,7 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
         intro={intro}
         images={galleryImages}
         titleAction={
-          showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
+          !readOnly && showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
             <SaveOpportunityButton opportunityId={opportunity.id} title={opportunity.title} saved={opportunity.saved ?? false} />
           )
         }
@@ -73,10 +79,10 @@ const RealEstateDetailContent = ({ opportunity }: { opportunity: RealEstateOppor
         <OpportunityFundingCard
           opportunity={opportunity}
           now={now}
-          onInvest={() => setContributionOpen(true)}
+          onInvest={readOnly ? undefined : () => setContributionOpen(true)}
         />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}
-        {isContributionOpen && (
+        {!readOnly && isContributionOpen && (
           <CommitContributionModal
             opportunity={opportunity}
             onClose={() => setContributionOpen(false)}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, fintechGet } from "../src/service/api";
-import { MODERATION_ERROR, MODERATION_FORBIDDEN, useModerationStore } from "../src/store/useModerationStore";
+import { MODERATION_DATA_ERROR, MODERATION_ERROR, MODERATION_FORBIDDEN, useModerationStore } from "../src/store/useModerationStore";
 
 vi.mock("../src/service/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/service/api")>(),
@@ -74,5 +74,42 @@ describe("useModerationStore: indicador del botó", () => {
     await useModerationStore.getState().fetchPendingIndicator();
 
     expect(useModerationStore.getState().hasPending).toBe(false);
+  });
+});
+
+describe("useModerationStore: adquisicions pendents (US07.2)", () => {
+  it("consulta /moderation/acquisitions i desa la llista", async () => {
+    const list = [{ id: 8, title: "Local", type: "real_estate", target_amount_cents: 100, committed_cents: 100 }];
+    get.mockResolvedValue(list);
+
+    await useModerationStore.getState().fetchAcquisitions();
+
+    expect(get).toHaveBeenCalledWith("/moderation/acquisitions", expect.anything());
+    expect(useModerationStore.getState()).toMatchObject({ acquisitionsStatus: "success", acquisitions: list });
+  });
+
+  it.each([
+    [new ApiError("Internal Server Error", 500, null), MODERATION_DATA_ERROR],
+    [new ApiError("Moderator required", 403, null), MODERATION_FORBIDDEN],
+    [new ApiError("Not authenticated", 401, null), ""],
+  ])("si falla (%s) buida la llista i desa «%s»", async (error, message) => {
+    get.mockRejectedValue(error);
+
+    await useModerationStore.getState().fetchAcquisitions();
+
+    expect(useModerationStore.getState()).toMatchObject({ acquisitionsStatus: "error", acquisitionsError: message, acquisitions: [] });
+  });
+
+  it("el detall es llegeix de la ruta de moderació i, en tancar, una resposta tardana no torna a obrir res", async () => {
+    let resolve!: (value: unknown) => void;
+    get.mockReturnValue(new Promise((done) => { resolve = done; }));
+
+    const pending = useModerationStore.getState().fetchDetail(8);
+    expect(get).toHaveBeenCalledWith("/moderation/opportunities/8", expect.anything());
+    useModerationStore.getState().closeDetail();
+    resolve({ id: 8, type: "real_estate" });
+    await pending;
+
+    expect(useModerationStore.getState()).toMatchObject({ detailStatus: "idle", detail: null });
   });
 });

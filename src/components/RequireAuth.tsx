@@ -11,17 +11,19 @@ interface RequireAuthProps {
   promoter?: boolean;
   // Només per a moderadors (US07.0): la resta veu «No tienes permisos para acceder a esta sección.»
   moderator?: boolean;
+  // Amb `moderator`: en lloc de l'avís, es torna a l'inici sense cap missatge (US07.2, criteri 10).
+  quiet?: boolean;
 }
 
 // Rutes privades: el visitant va al login abans de demanar cap dada privada.
-export default function RequireAuth({ children, promoter = false, moderator = false }: RequireAuthProps) {
+export default function RequireAuth({ children, promoter = false, moderator = false, quiet = false }: RequireAuthProps) {
   const account = useAuthStore((state) => state.active_account);
   const sessionChecked = useAuthStore((state) => state.sessionChecked);
 
   if (account) {
     if (promoter && !account.is_promoter) return <PromoterOnlyNotice />;
     // El contingut no es munta: no es demana cap dada de moderació.
-    if (moderator && !account.is_moderator) return <NoPermissionNotice />;
+    if (moderator && !account.is_moderator) return quiet ? <Navigate to="/" replace /> : <NoPermissionNotice />;
     return children;
   }
   if (sessionChecked) return <Navigate to="/login" replace />;
