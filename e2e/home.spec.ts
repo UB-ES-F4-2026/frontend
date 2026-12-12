@@ -1,4 +1,5 @@
 import { registerEditOpportunityFlow } from "./flows/edit-opportunity.flow";
+import { registerCancelOpportunityFlow } from "./flows/cancel-opportunity.flow";
 import { registerOpportunityGalleryFlow } from "./flows/opportunity-gallery.flow";
 import { registerSavedOpportunitiesFlow } from "./flows/saved-opportunities.flow";
 import { test } from "@playwright/test";
@@ -55,5 +56,6 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerCreateRealEstateOpportunityFlow();
   registerCreateBusinessOpportunityFlow();
   registerMyOpportunitiesFlow();
+  registerCancelOpportunityFlow();
   registerMyInvestmentsFlow();
 });
