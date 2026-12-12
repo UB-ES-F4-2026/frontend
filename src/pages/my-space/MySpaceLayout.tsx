@@ -37,7 +37,8 @@ export default function MySpaceLayout() {
           <ul ref={tabsRef} className="relative flex gap-6 overflow-x-auto px-4 sm:gap-10 sm:px-0">
             {mySpaceSectionsFor(isPromoter).map(({ label, to }) => (
               <li key={to} className="shrink-0">
-                <NavLink to={to} end className={tabClass}>
+                {/* Sense `end`: el detall d'una notificació manté activa «Notificaciones». */}
+                <NavLink to={to} className={tabClass}>
                   {label}
                 </NavLink>
               </li>
