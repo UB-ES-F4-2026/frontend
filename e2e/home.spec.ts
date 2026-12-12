@@ -1,4 +1,7 @@
+import { registerOpportunityGalleryFlow } from "./flows/opportunity-gallery.flow";
+import { registerSavedOpportunitiesFlow } from "./flows/saved-opportunities.flow";
 import { test } from "@playwright/test";
+import { registerMySpaceFlow } from "./flows/my-space.flow";
 import { registerAuthFlow } from "./flows/auth.flow";
 import { registerRealEstateInvestmentFlow } from "./flows/real-estate-investment.flow";
 import { registerBalanceFlow } from "./flows/balance.flow";
@@ -26,10 +29,13 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   // Autenticació i sessió
   registerAuthFlow();
   registerSessionFlow();
+  registerMySpaceFlow();
   registerPromoterRegistrationFlow();
 
   // Catàleg i detall
   registerCatalogFlow();
+  registerOpportunityGalleryFlow();
+  registerSavedOpportunitiesFlow();
   registerRealEstateInvestmentFlow();
   registerBusinessDetailFlow();
   registerRealEstateDetailFlow();

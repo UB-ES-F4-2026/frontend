@@ -48,3 +48,8 @@ export const detailPath = (opportunity: { id: number; type: OpportunityType }) =
 // Part de l'objectiu ja compromesa; pot superar 1 si s'ha compromès més que l'objectiu.
 export const fundingRatio = (committedCents: number, targetCents: number) =>
   targetCents > 0 ? committedCents / targetCents : 0;
+
+// El marcador «Guardar» (US02.4) només es mostra a les oportunitats publicades, que són les que el
+// backend deixa guardar; a una de guardada que ja no ho està es manté perquè es pugui treure.
+export const showsSaveButton = (status: string | undefined, saved: boolean) =>
+  saved || status === undefined || status === "published";

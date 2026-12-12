@@ -1,3 +1,4 @@
+import { openMySpaceSection } from "./my-space";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mainNav } from "./accounts";
 import { eur } from "./money";
@@ -86,7 +87,7 @@ export async function expectWalletBalance(page: Page, availableCents: number, co
 }
 
 export async function openMyBalance(page: Page) {
-  await mainNav(page).getByRole("link", { name: "Mi saldo" }).click();
+  await openMySpaceSection(page, "Mi saldo");
   await expect(page).toHaveURL(/\/my-balance$/);
   await expect(page.getByRole("heading", { level: 1, name: "Mi saldo" })).toBeVisible();
 }

@@ -10,6 +10,8 @@ import { useNow } from "../../../hooks/useNow";
 import RealEstateSkeleton from "../real-estate/RealEstateSkeleton";
 import Icon from "../common/OpportunityIcon";
 import { PHASE_LABELS, SECTOR_LABELS } from "../common/businessLabels";
+import SaveOpportunityButton from "../common/SaveOpportunityButton";
+import { showsSaveButton } from "../common/opportunityStatus";
 import Section from "../common/OpportunitySection";
 import Fact from "../common/OpportunityFact";
 import SectionTitle from "../common/OpportunitySectionTitle";
@@ -66,6 +68,11 @@ const BusinessDetailContent = ({ opportunity }: { opportunity: BusinessOpportuni
         location={opportunity.location}
         intro={intro}
         images={galleryImages}
+        titleAction={
+          showsSaveButton(opportunity.status, opportunity.saved ?? false) && (
+            <SaveOpportunityButton opportunityId={opportunity.id} title={opportunity.title} saved={opportunity.saved ?? false} />
+          )
+        }
       >
         <OpportunityFundingCard opportunity={opportunity} now={now} onInvest={handleInvest} />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}

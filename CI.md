@@ -62,3 +62,5 @@ TypeScript 7.0 aún no tiene API de JavaScript, y `typescript-eslint` la necesit
 - El anuncio llama al alias `@typescript/native`, pero con ese nombre `npm ci` falla en npm 10 (Node 22, la versión de la imagen Docker). Por eso se llama `typescript7`.
 
 Cuando `typescript-eslint` admita TypeScript 7 ([typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)), se quitan los alias y queda `"typescript": "^7.x"`.
+
+Panell de proves: l'últim pas de `ci.yml` (job de comprovacions requerides) i d'`e2e-playwright.yml` avisa el repo `qa-reports` perquè reculli les mètriques de l'execució. Necessita el secret `QA_REPORTS_TOKEN` (token personal amb permís «Actions: escriptura» només sobre `qa-reports`); sense el secret el pas no fa res, i mai fa fallar el job.
