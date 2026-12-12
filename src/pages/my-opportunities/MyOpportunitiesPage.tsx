@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Alert, Button, Card, Spinner } from "@heroui/react";
 import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
@@ -23,6 +23,7 @@ export default function MyOpportunitiesPage() {
   // Oportunitat del formulari «Publicar novedad» obert (US06.3) i avís en tornar-ne.
   const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
   const [announcementPublished, setAnnouncementPublished] = useState(false);
+  const announcementRef = useRef<HTMLDivElement>(null);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useOpportunityStore((state) => state.myOpportunitiesStatus);
@@ -35,6 +36,14 @@ export default function MyOpportunitiesPage() {
   useEffect(() => {
     if (location.state) navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
+
+  // En mòbil el botó és a la targeta, molt per sota de l'avís: en publicar, la pàgina es desplaça
+  // fins a l'avís si no es veu. Amb «nearest», si ja és visible (escriptori) no es mou.
+  useEffect(() => {
+    if (!announcementPublished) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    announcementRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, [announcementPublished]);
 
   // Cada visita torna a consultar l'estat: els imports i els terminis canvien amb el temps.
   useEffect(() => {
@@ -79,8 +88,9 @@ export default function MyOpportunitiesPage() {
 
         {/* La regió és sempre al DOM perquè els lectors de pantalla anunciïn l'avís quan hi entra:
             una regió que apareix ja amb el text no sempre s'anuncia. Buida, el marge negatiu
-            compensa el `gap` de la columna i no ocupa espai. */}
-        <div role="status" className="empty:-mt-6">
+            compensa el `gap` de la columna i no ocupa espai. `scroll-mt-24` el deixa sota la capçalera
+            fixa quan s'hi desplaça la pàgina. */}
+        <div ref={announcementRef} role="status" className="scroll-mt-24 empty:-mt-6">
           {/* Fons verd suau i text en verd fosc (tokens «soft» de HeroUI), com a la maqueta del PO. */}
           {announcementPublished && (
             <Alert status="success" className="border border-success/40 bg-success-soft">

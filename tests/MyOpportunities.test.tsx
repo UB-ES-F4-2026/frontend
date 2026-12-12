@@ -452,6 +452,28 @@ describe("Mis oportunidades: publicar novedad (US06.3)", () => {
     expect(region).toBeInTheDocument();
   });
 
+  it("en publicar desplaça la pàgina fins a l'avís si no es veu, perquè en mòbil queda molt per sobre del botó", async () => {
+    // jsdom no implementa scrollIntoView.
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const user = userEvent.setup();
+      post.mockResolvedValue(PUBLISHED);
+      await openForm(user);
+      await fill(user, TITLE, MESSAGE);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Publicar novedad" }));
+
+      const notice = await screen.findByText("Novedad publicada correctamente.");
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(scrollIntoView.mock.contexts[0]).toBe(notice.closest("[role='status']"));
+      expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "nearest" }));
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it("mentre es publica bloqueja els botons i no envia dues vegades", async () => {
     const user = userEvent.setup();
     let resolve!: (value: unknown) => void;
