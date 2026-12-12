@@ -28,6 +28,7 @@ export interface Investment {
   // Si ara es pot retirar: oportunitat en finançament, abans del tancament, sense l'objectiu
   // assolit i que no sigui l'aportació inicial del promotor. Ho decideix el backend.
   can_retire: boolean;
+  completed_at?: string | null;
   opportunity: InvestmentOpportunity;
 }
 
@@ -80,7 +81,9 @@ const isCents = (value: unknown): value is number =>
 // Recalcular-lo (en lloc de restar) evita descomptar dues vegades una aportació que una consulta
 // posterior a la retirada ja no incloïa.
 const summarize = (commitments: Investment[]): InvestmentsSummary => ({
-  total_committed_cents: commitments.reduce((total, item) => total + item.amount_cents, 0),
+  total_committed_cents: commitments
+    .filter((item) => item.completed_at == null)
+    .reduce((total, item) => total + item.amount_cents, 0),
   commitments_count: commitments.length,
   in_funding_count: commitments.filter((item) => item.opportunity.funding_status === "in_funding").length,
 });
