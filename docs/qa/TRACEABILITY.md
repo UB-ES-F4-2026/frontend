@@ -77,13 +77,17 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | US03.1.2 Inversió empresarial | c1–c6, c9 | `business-investment.flow` | F `CommitInvestment.integration` · B `test_opportunity_commitments` | F `contributionAmount`, `CommitInvestment` · B `test_commitments_unit` |
 | | c7, c10 | `funding-completion.flow` | B `test_opportunity_commitments` | — |
 | | c8 | — (mateix diàleg i ruta que US03.1.1 c7) | F `CommitInvestment.integration` · B `test_opportunity_commitments` | F `CommitInvestment` |
+| US03.2 Retirar un compromís | c1–c5, c9, c12 | `commitment-retirement.flow` | F `MyInvestments.integration` · B `test_commitment_retirement_integration` | F `MyInvestments`, `useInvestmentStore` · B `test_commitment_retirement_unit` |
+| | c6, c7, c8 | `commitment-retirement.flow` (comptes del seed, només lectura) | B `test_commitment_retirement_integration`, `test_user_commitments` | F `MyInvestments` · B `test_commitment_retirement_unit` |
+| | c10 | — (un error inesperat no es pot provocar a l'entorn E2E) | F `MyInvestments.integration` (503 i reintent) | F `MyInvestments`, `useInvestmentStore` |
+| | c11 | `commitment-retirement.flow`, `my-investments.flow` (sense sessió); compromís d'un altre usuari, cap | B `test_commitment_retirement_integration` (sessió caducada, compromís d'un altre usuari) | F `useInvestmentStore` (401 sense missatge) |
 | SPK02 Aportacions simultànies | — | — | B `test_opportunity_commitments`, `test_commitments`, `test_wallet_flows_integration` | — |
 
 ## Entitat promotora i cartera
 
 | Història | Criteris | Funcional | Integració | Unitària |
 |---|---|---|---|---|
-| US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
+| US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
 | US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` · B `test_promoter_opportunities` | F `MyOpportunities`, `Header` |
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
@@ -132,6 +136,8 @@ issue o una decisió de producte sobre la targeta.
 | Caducitat de la sessió per inactivitat (TR05 c3, US01.8 CA10) | Depèn del rellotge | `test_auth`, `test_session_protection_integration` |
 | Matrius de validació, càrrega i errors amb «Reintentar» | Molts casos, cap recorregut nou | Proves unitàries i d'integració de cada pàgina |
 | Concurrència (SPK02) | No es pot provocar des del navegador | `test_opportunity_commitments`, `test_wallet_flows_integration` |
+| Error inesperat en retirar un compromís (US03.2 c10) | No es pot provocar a l'entorn E2E | `MyInvestments.integration`, `MyInvestments`, `useInvestmentStore` |
+| Retirar el compromís d'un altre usuari (US03.2 c11) | La interfície només mostra els compromisos propis | `test_commitment_retirement_integration` |
 
 ## Mètrica de cobertura per criteri
 

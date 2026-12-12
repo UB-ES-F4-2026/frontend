@@ -1,17 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert, Button, buttonVariants, Card, Spinner } from "@heroui/react";
-import { useInvestmentStore } from "../../store/useInvestmentStore";
+import { useInvestmentStore, type Investment } from "../../store/useInvestmentStore";
 import InvestmentCard from "./InvestmentCard";
 import InvestmentsSummary from "./InvestmentsSummary";
+import RetireCommitmentModal from "./RetireCommitmentModal";
 
 // «Mis inversiones» (US05.1): totes les inversions de l'usuari amb l'estat actual de cada
-// oportunitat. Només lectura: des d'aquí no es pot invertir ni cancel·lar.
+// oportunitat. Des d'aquí només es pot retirar una aportació abans del tancament (US03.2).
 export default function MyInvestmentsPage() {
   const status = useInvestmentStore((state) => state.status);
   const details = useInvestmentStore((state) => state.details);
   const data = useInvestmentStore((state) => state.investments);
   const fetchInvestments = useInvestmentStore((state) => state.fetchInvestments);
+
+  // Aportació del diàleg de retirada obert, i l'última retirada, que s'anuncia fins a la propera.
+  const [retiring, setRetiring] = useState<Investment | null>(null);
+  const [retired, setRetired] = useState<Investment | null>(null);
+
+  const openRetirement = (investment: Investment) => {
+    setRetired(null);
+    setRetiring(investment);
+  };
 
   // Cada visita torna a consultar l'estat: el progrés i els terminis canvien amb el temps.
   useEffect(() => {
@@ -28,6 +38,17 @@ export default function MyInvestmentsPage() {
           <p className="mt-2 text-muted">Consulta las inversiones que has comprometido y el estado de cada oportunidad.</p>
           <p className="mt-1 text-sm text-muted">Entorno de simulación. Estos importes no representan dinero real.</p>
         </div>
+
+        {retired && (
+          <div role="status">
+            <Alert status="success">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>Compromiso retirado correctamente</Alert.Title>
+              </Alert.Content>
+            </Alert>
+          </div>
+        )}
 
         {(status === "idle" || status === "loading") && (
           <div role="status" className="flex items-center gap-3 py-12 text-muted">
@@ -73,7 +94,7 @@ export default function MyInvestmentsPage() {
               <ul className="flex flex-col gap-4">
                 {investments.map((investment) => (
                   <li key={investment.id}>
-                    <InvestmentCard investment={investment} />
+                    <InvestmentCard investment={investment} onRetire={openRetirement} />
                   </li>
                 ))}
               </ul>
@@ -81,6 +102,17 @@ export default function MyInvestmentsPage() {
           </>
         )}
       </div>
+
+      {retiring && (
+        <RetireCommitmentModal
+          investment={retiring}
+          onClose={() => setRetiring(null)}
+          onRetired={(investment) => {
+            setRetiring(null);
+            setRetired(investment);
+          }}
+        />
+      )}
     </div>
   );
 }

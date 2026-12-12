@@ -58,6 +58,10 @@ interface AuthState {
 // Evita que una recuperació inicial tardana desfaci una acció de l’usuari.
 let sessionRevision = 0;
 
+// Identifica la sessió actual: canvia amb cada login, logout o sessió caducada. Els altres stores
+// la capturen en iniciar una petició per descartar-ne la resposta si arriba en una altra sessió.
+export const getSessionRevision = () => sessionRevision;
+
 const GENERIC_LOGIN_ERROR = "No se ha podido iniciar sesión. Inténtalo de nuevo en unos instantes.";
 
 // Missatges per a l’usuari segons la resposta del backend a /auth/login.
