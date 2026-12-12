@@ -278,7 +278,8 @@ export const registerCreateRealEstateOpportunityFlow = () => {
           await expect(card).toContainText("Inmobiliaria");
           await expect(card).toContainText("Pendiente de revisión");
           // Encara no té detall públic: el títol no és un enllaç.
-          await expect(card.getByRole("link")).toHaveCount(0);
+          await expect(card.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+          await expect(card.getByRole("link", { name: "Editar", exact: true })).toBeVisible();
         });
 
         await test.step("US06.1.1 c7 · La aportación inicial queda reservada: la oportunidad muestra 5.000,00 € y 1 inversor", async () => {

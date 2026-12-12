@@ -45,12 +45,12 @@ export const registerEditOpportunityFlow = () => {
       await edit();
       await test.step("US06.2 c4 · Atrás i recarregar protegeixen els canvis", async () => {
         await page.getByLabel("Título", { exact: true }).fill(title + " revisat");
-        await page.goBack();
+        await page.evaluate(() => window.history.back());
         await expect(discard()).toBeVisible();
         await discard().getByRole("button", { name: "Seguir editando" }).click();
         const native = page.waitForEvent("dialog");
-        const reload = page.reload().catch(() => null);
-        const prompt = await native; expect(prompt.type()).toBe("beforeunload"); await prompt.dismiss(); await reload;
+        void page.reload().catch(() => null);
+        const prompt = await native; expect(prompt.type()).toBe("beforeunload"); await prompt.dismiss();
         await expect(page.getByLabel("Título", { exact: true })).toHaveValue(title + " revisat");
       });
       await test.step("US06.2 c3 · Desar persisteix el canvi i anuncia el resultat", async () => {
