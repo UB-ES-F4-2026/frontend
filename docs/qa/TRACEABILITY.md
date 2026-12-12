@@ -516,3 +516,19 @@ dels dos detalls i a les proves del component, sense simular l'API als E2E.
 | c1–c2 · Consulta pública sense modal | `RealEstate.test.tsx` i `Opportunities.integration.test.tsx`: accés directe i des de la targeta sense sessió |
 | c3 · Invertir requereix sessió | Mateixos fitxers: «Quiero invertir» porta al login sense obrir el formulari |
 | c4 · Regressió E2E | `real-estate-investment.flow.ts`, pas BUG07 c1–c3: catàleg, accés directe i login per invertir; amb sessió es conserva el formulari |
+
+## US06.2 · Editar oportunitats (#124)
+
+| Criteri | Evidència |
+|---|---|
+| c1 · Accions només gestionables | `MyOpportunities.test.tsx`, `PrivateRoutes.integration.test.tsx`; E2E `edit-opportunity.flow.ts` amb oportunitats pròpies pendents |
+| c2 · Formulari preomplert del tipus correcte | `EditOpportunity.test.tsx`, `EditOpportunity.integration.test.tsx`, `opportunityChanges.test.ts`; E2E per als dos tipus |
+| c3 · Validar, persistir i mostrar confirmació | `EditOpportunity.integration.test.tsx`; E2E comprova PATCH real i lectura posterior de les dades desades |
+| c4 · Confirmar abans de descartar | `useLeaveGuard.test.tsx`, `HistoryLeaveGuard.test.tsx`, `EditOpportunity.test.tsx`; E2E de Cancel·lar, continuar editant, descartar, Atrás i avís natiu de recàrrega |
+| c5 · Errors recuperables i pèrdua de permisos de gestió | `useOpportunityEditStore.test.ts`, `EditOpportunity.integration.test.tsx` |
+| c6 · Independència i regressió | `useOpportunityEditStore.test.ts` descarta respostes tardanes després de reset o canvi de sessió; el 401 antic no tanca la sessió actual |
+
+Els E2E creen un compte promotor i una oportunitat de cada tipus per intent
+mitjançant les rutes públiques de registre i creació. No modifiquen comptes ni
+oportunitats del seed. El diàleg d'Atrás conserva l'historial amb `useBlocker`;
+recarregar o tancar la pestanya usa l'avís natiu `beforeunload` del navegador.

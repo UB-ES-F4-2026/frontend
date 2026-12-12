@@ -1,5 +1,6 @@
+import { getSessionRevision } from "./useAuthStore";
 import { create } from "zustand";
-import { ApiError, fintechGet, fintechPatch, type RequestStatus } from "../service/api";
+import { ApiError, SESSION_EXPIRED, fintechGet, fintechPatch, type RequestStatus } from "../service/api";
 import { INSUFFICIENT_FUNDS_MESSAGE } from "../pages/opportunities/dialogs/contributionAmount";
 import {
   CREATE_OPPORTUNITY_ERRORS,
@@ -191,6 +192,7 @@ interface OpportunityEditState {
 
 // Només compta l'última consulta; reset() descarta la que encara no ha acabat.
 let loadRevision = 0;
+let saveRevision = 0;
 let loadController: AbortController | null = null;
 let loadingId: number | null = null;
 
@@ -230,27 +232,34 @@ export const useOpportunityEditStore = create<OpportunityEditState>((set, get) =
   saveOpportunity: async (id, update, images) => {
     // Evita desar dues vegades amb un doble clic a «Guardar cambios».
     if (get().saveStatus === "loading") return false;
+    const revision = ++saveRevision;
+    const session = getSessionRevision();
+    const isCurrent = () => revision === saveRevision && session === getSessionRevision();
     set({ saveStatus: "loading", saveDetails: "" });
     const body = new FormData();
     body.append("metadata", JSON.stringify(update));
     // L'ordre es conserva: el backend les afegeix al final de la galeria.
     images.forEach((image) => body.append("images", image));
     try {
-      const data = await fintechPatch<unknown>(`/opportunities/${id}`, body);
+      const data = await fintechPatch<unknown>(`/opportunities/${id}`, body, { skipSessionRedirect: true });
+      if (!isCurrent()) return false;
       // Els canvis ja s'han desat encara que la resposta no tingui la forma esperada.
       set((state) => ({ saveStatus: "success", saveDetails: "", opportunity: parseEditable(data, id) ?? state.opportunity }));
       return true;
     } catch (error: unknown) {
+      if (!isCurrent()) return false;
       set({ saveStatus: "error", saveDetails: toSaveError(error) });
+      if (error instanceof ApiError && error.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED));
       return false;
     }
   },
 
-  resetSave: () => set({ saveStatus: "idle", saveDetails: "" }),
+  resetSave: () => { saveRevision++; set({ saveStatus: "idle", saveDetails: "" }); },
 
   // En sortir de l'edició o canviar de compte, les dades anteriors deixen d'existir.
   reset: () => {
     loadRevision++;
+    saveRevision++;
     loadController?.abort();
     loadController = null;
     loadingId = null;

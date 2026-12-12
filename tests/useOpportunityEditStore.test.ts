@@ -1,3 +1,4 @@
+import { useAuthStore } from "../src/store/useAuthStore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, fintechGet, fintechPatch } from "../src/service/api";
 import {
@@ -192,7 +193,7 @@ describe("saveOpportunity", () => {
     const saved = await store().saveOpportunity(31, { title: "Bloque en Vilassar", image_ids: [6] }, [first, second]);
 
     expect(saved).toBe(true);
-    expect(patch).toHaveBeenCalledWith("/opportunities/31", expect.any(FormData));
+    expect(patch).toHaveBeenCalledWith("/opportunities/31", expect.any(FormData), { skipSessionRedirect: true });
     const body = patch.mock.calls[0][1] as FormData;
     expect(JSON.parse(body.get("metadata") as string)).toEqual({ title: "Bloque en Vilassar", image_ids: [6] });
     expect(body.getAll("images")).toEqual([first, second]);
@@ -255,3 +256,23 @@ describe("saveOpportunity", () => {
     expect(store()).toMatchObject({ saveStatus: "idle", saveDetails: "" });
   });
 });
+
+ it.each(["reset", "session"])("descarta un desament tardà després de %s", async (kind) => {
+   const pending = deferred<unknown>(); patch.mockReturnValue(pending.promise);
+   const saving = store().saveOpportunity(31, { title: "A" }, []);
+   if (kind === "reset") store().reset(); else useAuthStore.getState().clearSession();
+   pending.resolve(response({ title: "Dades antigues" }));
+   expect(await saving).toBe(false);
+   expect(store().opportunity?.title).not.toBe("Dades antigues");
+ });
+
+ it("el 401 d'un desament anterior no tanca la sessió nova", async () => {
+   const expired = vi.fn(); window.addEventListener("auth:session-expired", expired);
+   try {
+     const pending = deferred<unknown>(); patch.mockReturnValue(pending.promise);
+     const saving = store().saveOpportunity(31, { title: "A" }, []);
+     useAuthStore.getState().clearSession();
+     pending.reject(new ApiError("Expired", 401, null));
+     expect(await saving).toBe(false); expect(expired).not.toHaveBeenCalled();
+   } finally { window.removeEventListener("auth:session-expired", expired); }
+ });

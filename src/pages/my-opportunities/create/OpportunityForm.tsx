@@ -1,3 +1,4 @@
+import HistoryLeaveGuard from "../../../components/HistoryLeaveGuard";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Alert, Button, Card, Spinner } from "@heroui/react";
@@ -355,6 +356,7 @@ export default function OpportunityForm<Data extends object>({
         </Card>
       </div>
 
+      <HistoryLeaveGuard active={mode === "edit" && edited && !submitting} />
       <DiscardDialog
         isOpen={leavingTo !== null}
         onKeepEditing={() => setLeavingTo(null)}

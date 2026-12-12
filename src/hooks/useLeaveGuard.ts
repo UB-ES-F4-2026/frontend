@@ -4,8 +4,8 @@ import { useLocation } from "react-router";
 // Mentre `active`, un clic en un enllaç intern que porta fora de la pàgina actual no navega:
 // la destinació es passa a `onLeave`, perquè la pàgina demani confirmació i hi vagi si cal.
 // L'app usa <BrowserRouter>, que no té `useBlocker`; per això s'escolten els clics al document,
-// abans que arribin a React Router. No cobreix el botó «enrere» del navegador, recarregar la
-// pàgina ni les navegacions fetes amb `navigate()` (desar, tancar la sessió, sessió caducada).
+// abans que arribin a React Router. HistoryLeaveGuard completa la protecció del botó
+// enrere i la recàrrega. Les navegacions programàtiques de sessió i desament no es bloquegen.
 export function useLeaveGuard(active: boolean, onLeave: (to: string) => void) {
   const { pathname } = useLocation();
   const leave = useEffectEvent(onLeave);
