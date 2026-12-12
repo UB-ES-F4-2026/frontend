@@ -7,6 +7,7 @@ const sections = [
   ["Mi saldo", "/my-balance"],
   ["Mis inversiones", "/my-investments"],
   ["Oportunidades guardadas", "/saved-opportunities"],
+  ["Notificaciones", "/notifications"],
 ] as const;
 
 export function registerMySpaceFlow() {
@@ -30,7 +31,7 @@ export function registerMySpaceFlow() {
         await expect(personal.getByRole("definition")).toHaveText(["Elena", "Vidal", account.email, "+34 612 345 678"]);
       });
 
-      await test.step("US01.10 c5 · El compte sense entitat només veu les quatre seccions comunes", async () => {
+      await test.step("US01.10 c5 · El compte sense entitat només veu les seccions comunes", async () => {
         await expect(nav.getByRole("link")).toHaveText(sections.map(([name]) => name));
         await expect(page.getByRole("heading", { name: "Entidad promotora" })).toHaveCount(0);
       });

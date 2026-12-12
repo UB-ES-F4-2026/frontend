@@ -2,6 +2,7 @@ import { registerEditOpportunityFlow } from "./flows/edit-opportunity.flow";
 import { registerCancelOpportunityFlow } from "./flows/cancel-opportunity.flow";
 import { registerOpportunityGalleryFlow } from "./flows/opportunity-gallery.flow";
 import { registerSavedOpportunitiesFlow } from "./flows/saved-opportunities.flow";
+import { registerNotificationsFlow } from "./flows/notifications.flow";
 import { test } from "@playwright/test";
 import { registerMySpaceFlow } from "./flows/my-space.flow";
 import { registerAuthFlow } from "./flows/auth.flow";
@@ -21,6 +22,7 @@ import { registerCreateRealEstateOpportunityFlow } from "./flows/create-real-est
 import { registerCreateBusinessOpportunityFlow } from "./flows/create-business-opportunity.flow";
 import { registerMyOpportunitiesFlow } from "./flows/my-opportunities.flow";
 import { registerMyInvestmentsFlow } from "./flows/my-investments.flow";
+import { registerCommitmentRetirementFlow } from "./flows/commitment-retirement.flow";
 
 // Cada flux és independent: registra els seus usuaris, ingressa el saldo que necessita i només
 // escriu a la seva oportunitat sembrada. L'ordre d'aquesta llista no importa, i cada flux es
@@ -32,6 +34,7 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerEditOpportunityFlow();
   registerSessionFlow();
   registerMySpaceFlow();
+  registerNotificationsFlow();
   registerPromoterRegistrationFlow();
 
   // Catàleg i detall
@@ -51,6 +54,7 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerRealEstateCommitmentFlow();
   registerBusinessInvestmentFlow();
   registerFundingCompletionFlow();
+  registerCommitmentRetirementFlow();
 
   // Entitat promotora i cartera
   registerCreateRealEstateOpportunityFlow();

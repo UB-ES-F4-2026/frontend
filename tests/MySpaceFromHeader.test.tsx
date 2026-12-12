@@ -17,8 +17,9 @@ vi.mock("../src/pages/my-data/MyDataPage", () => ({
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
 const promoter = { ...investor, id: 2, email: "promotora@example.com", is_promoter: true };
 
-// Ordre de la US01.10; «Mis oportunidades», només per a l'entitat promotora, va al final.
-const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas"];
+// Ordre de la US01.10 amb «Notificaciones» (US05.3); «Mis oportunidades», només per a l'entitat
+// promotora, va al final.
+const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones"];
 const PROMOTER_TABS = [...INVESTOR_TABS, "Mis oportunidades"];
 
 function CurrentPath() {

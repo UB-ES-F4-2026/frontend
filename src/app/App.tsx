@@ -20,6 +20,9 @@ import EditOpportunityPage from "../pages/my-opportunities/edit/EditOpportunityP
 import MySpaceLayout from "../pages/my-space/MySpaceLayout";
 import MyDataPage from "../pages/my-data/MyDataPage";
 import SavedOpportunitiesPage from "../pages/saved-opportunities/SavedOpportunitiesPage";
+import NotificationsPage from "../pages/notifications/NotificationsPage";
+import NotificationList from "../pages/notifications/NotificationList";
+import NotificationDetail from "../pages/notifications/NotificationDetail";
 
 import { useAuthStore } from "../store/useAuthStore";
 
@@ -45,6 +48,11 @@ export default function App() {
             <Route path="/my-balance" element={<MyWalletPage />} />
             <Route path="/my-investments" element={<MyInvestmentsPage />} />
             <Route path="/saved-opportunities" element={<SavedOpportunitiesPage />} />
+            {/* La llista i el detall comparteixen títol i la llista ja carregada (US05.3). */}
+            <Route path="/notifications" element={<NotificationsPage />}>
+              <Route index element={<NotificationList />} />
+              <Route path=":id" element={<NotificationDetail />} />
+            </Route>
             <Route path="/my-opportunities" element={<RequireAuth promoter><MyOpportunitiesPage /></RequireAuth>} />
             {/* L'edició (US06.2) manté la barra de «Mi espacio» amb «Mis oportunidades» seleccionada. */}
             <Route path="/my-opportunities/:id/edit" element={<RequireAuth promoter><EditOpportunityPage /></RequireAuth>} />
