@@ -35,6 +35,9 @@ vi.mock("../src/pages/investments/MyInvestmentsPage", () => ({
 vi.mock("../src/pages/my-data/MyDataPage", () => ({
   default: () => <h1>Pàgina simulada: mis datos</h1>,
 }));
+vi.mock("../src/pages/moderation/ModerationPanelPage", () => ({
+  default: () => <h1>Pàgina simulada: panell de moderació</h1>,
+}));
 vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
   default: () => <h1>Pàgina simulada: guardades</h1>,
 }));
@@ -318,6 +321,32 @@ describe("rutes de l'entitat promotora (US06.1)", () => {
   it.each(["/my-opportunities", "/my-opportunities/new/real-estate"])("porta el visitant que obre %s al login", async (path) => {
     useAuthStore.setState({ sessionChecked: true });
     renderApp(path);
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+  });
+});
+
+describe("ruta del panell de moderació (US07.0)", () => {
+  const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
+  const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: false };
+
+  it("el moderador veu el panell, fora de la barra de «Mi espacio»", () => {
+    useAuthStore.setState({ active_account: moderator, sessionChecked: true });
+    renderApp("/moderation");
+    expect(within(screen.getByRole("main")).getByRole("heading", { name: "Pàgina simulada: panell de moderació" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Secciones de Mi espacio" })).not.toBeInTheDocument();
+  });
+
+  it("un compte que no és moderador veu que no té permisos", () => {
+    useAuthStore.setState({ active_account: investor, sessionChecked: true });
+    renderApp("/moderation");
+    expect(screen.getByRole("heading", { name: "No tienes permisos para acceder a esta sección." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Pàgina simulada: panell de moderació" })).not.toBeInTheDocument();
+  });
+
+  it("porta el visitant al login", async () => {
+    useAuthStore.setState({ sessionChecked: true });
+    renderApp("/moderation");
     expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
   });

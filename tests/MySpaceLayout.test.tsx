@@ -1,9 +1,17 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import MySpaceLayout from "../src/pages/my-space/MySpaceLayout";
+import { fintechGet } from "../src/service/api";
 import { useAuthStore } from "../src/store/useAuthStore";
+import { useModerationStore } from "../src/store/useModerationStore";
+
+// Només el botó «Panel de moderación» consulta l'API (per a l'indicador d'activitats pendents).
+vi.mock("../src/service/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/service/api")>(),
+  fintechGet: vi.fn(),
+}));
 
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
 const promoter = { ...investor, id: 2, email: "promotora@example.com", is_promoter: true };
@@ -37,6 +45,8 @@ const tabBar = () => within(screen.getByRole("navigation", { name: "Secciones de
 const tabNames = () => tabBar().getAllByRole("link").map((link) => link.textContent);
 
 beforeEach(() => {
+  vi.resetAllMocks();
+  useModerationStore.setState(useModerationStore.getInitialState(), true);
   useAuthStore.setState(useAuthStore.getInitialState(), true);
   useAuthStore.setState({ active_account: investor, sessionChecked: true });
 });
@@ -131,5 +141,59 @@ describe("Mi espacio: pestanya «Mis oportunidades» (US01.10 c4 i c5)", () => {
 
     act(() => useAuthStore.setState({ active_account: investor }));
     expect(tabNames()).toEqual(INVESTOR_TABS);
+  });
+});
+
+describe("Mi espacio: accés al panell de moderació (US07.0)", () => {
+  const moderator = { ...investor, id: 3, email: "moderador@example.com", is_moderator: true };
+  const panelButton = () => screen.queryByRole("link", { name: /Panel de moderación/ });
+
+  it("el moderador veu «Panel de moderación», fora de la barra de seccions, i porta al panell", async () => {
+    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: false });
+    useAuthStore.setState({ active_account: moderator });
+    renderMySpace();
+
+    expect(panelButton()).toHaveAttribute("href", "/moderation");
+    expect(tabBar().queryByRole("link", { name: /Panel de moderación/ })).not.toBeInTheDocument();
+  });
+
+  it("amb activitats pendents, el botó mostra l'indicador", async () => {
+    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: true });
+    useAuthStore.setState({ active_account: moderator });
+    renderMySpace();
+
+    expect(await screen.findByRole("link", { name: "Panel de moderación (hay actividades pendientes)" })).toBeInTheDocument();
+    expect(screen.getByTestId("moderation-indicator")).toBeInTheDocument();
+    expect(fintechGet).toHaveBeenCalledWith("/auth/me", expect.anything());
+  });
+
+  it("sense activitats pendents, el botó no mostra l'indicador", async () => {
+    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: false });
+    useAuthStore.setState({ active_account: moderator });
+    renderMySpace();
+
+    await vi.waitFor(() => expect(fintechGet).toHaveBeenCalled());
+    expect(panelButton()).toHaveAccessibleName("Panel de moderación");
+    expect(screen.queryByTestId("moderation-indicator")).not.toBeInTheDocument();
+  });
+
+  it("si no es pot saber si n'hi ha, el botó es mostra sense indicador", async () => {
+    vi.mocked(fintechGet).mockRejectedValue(new Error("network"));
+    useAuthStore.setState({ active_account: moderator });
+    renderMySpace();
+
+    await vi.waitFor(() => expect(fintechGet).toHaveBeenCalled());
+    expect(panelButton()).toHaveAccessibleName("Panel de moderación");
+  });
+
+  it.each([
+    ["inversor", investor],
+    ["entitat promotora", promoter],
+  ])("un compte %s sense permisos de moderació no veu el botó ni consulta res", (_, account) => {
+    useAuthStore.setState({ active_account: account });
+    renderMySpace();
+
+    expect(panelButton()).not.toBeInTheDocument();
+    expect(fintechGet).not.toHaveBeenCalled();
   });
 });

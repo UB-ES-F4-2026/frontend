@@ -18,6 +18,7 @@ import { registerCreateRealEstateOpportunityFlow } from "./flows/create-real-est
 import { registerCreateBusinessOpportunityFlow } from "./flows/create-business-opportunity.flow";
 import { registerMyOpportunitiesFlow } from "./flows/my-opportunities.flow";
 import { registerMyInvestmentsFlow } from "./flows/my-investments.flow";
+import { registerPendingAcquisitionsFlow } from "./flows/pending-acquisitions.flow";
 
 // Cada flux és independent: registra els seus usuaris, ingressa el saldo que necessita i només
 // escriu a la seva oportunitat sembrada. L'ordre d'aquesta llista no importa, i cada flux es
@@ -52,4 +53,5 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerCreateBusinessOpportunityFlow();
   registerMyOpportunitiesFlow();
   registerMyInvestmentsFlow();
+  registerPendingAcquisitionsFlow();
 });
