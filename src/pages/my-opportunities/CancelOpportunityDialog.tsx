@@ -36,11 +36,12 @@ export default function CancelOpportunityDialog({ isOpen, opportunity, onClose, 
       onOpenChange={(open) => { if (!open && !cancelling) onClose(); }}
     >
       <AlertDialog.Container>
-        <AlertDialog.Dialog className="sm:max-w-md" aria-busy={cancelling}>
+        <AlertDialog.Dialog className="sm:max-w-md">
           <AlertDialog.Header className="items-center text-center">
             <AlertDialog.Heading className="text-xl font-bold">Cancelar oportunidad</AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body className="flex flex-col gap-3 text-center">
+          {/* El diàleg de react-aria no passa `aria-busy` al DOM: el porta el contingut que s'actualitza. */}
+          <AlertDialog.Body className="flex flex-col gap-3 text-center" aria-busy={cancelling}>
             <p className="text-base font-semibold text-foreground wrap-break-word">{opportunity?.title}</p>
             <p className="text-foreground">¿Seguro que quieres cancelar esta oportunidad?</p>
             {/* Mentre és gestionable, tot el capital compromès és de l'entitat. */}

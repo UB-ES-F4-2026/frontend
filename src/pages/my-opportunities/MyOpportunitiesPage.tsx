@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Alert, Button, Card, Spinner } from "@heroui/react";
 import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
@@ -27,7 +27,9 @@ export default function MyOpportunitiesPage() {
   // Diàleg de cancel·lació: l'oportunitat es conserva en tancar-lo, per a l'animació de sortida.
   const [toCancel, setToCancel] = useState<PromoterOpportunity | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  // Quantes cancel·lacions s'han fet a la pàgina: cadascuna torna a mostrar l'avís i hi porta el focus.
+  const [cancelledCount, setCancelledCount] = useState(0);
+  const cancelledNoticeRef = useRef<HTMLDivElement>(null);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useOpportunityStore((state) => state.myOpportunitiesStatus);
@@ -51,6 +53,17 @@ export default function MyOpportunitiesPage() {
   // En sortir de la pàgina, una cancel·lació que encara no ha respost ja no actualitza res.
   useEffect(() => resetCancel, [resetCancel]);
 
+  // La targeta cancel·lada desapareix i, amb ella, el botó on el diàleg tornaria el focus. Quan el
+  // diàleg acaba de tancar-se, si el focus s'ha perdut, va a l'avís: el teclat no perd el lloc.
+  useEffect(() => {
+    if (cancelledCount === 0) return;
+    let frame = requestAnimationFrame(function moveFocus() {
+      if (document.querySelector("[role='alertdialog']")) frame = requestAnimationFrame(moveFocus);
+      else if (document.activeElement === document.body) cancelledNoticeRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cancelledCount]);
+
   const openCancel = (opportunity: PromoterOpportunity) => {
     resetCancel();
     setToCancel(opportunity);
@@ -71,7 +84,7 @@ export default function MyOpportunitiesPage() {
     // Només es veu l'avís de l'última acció.
     setNotice(null);
     setEdited(false);
-    setCancelled(true);
+    setCancelledCount((count) => count + 1);
     // La cancel·lada deixa la llista i el resum canvia; si tenia imports, el saldo també.
     if (accountId !== undefined) void fetchMyOpportunities(accountId);
     if (opportunity.committed_cents > 0) void fetchBalance();
@@ -124,8 +137,8 @@ export default function MyOpportunitiesPage() {
           </div>
         )}
 
-        {cancelled && (
-          <div role="status">
+        {cancelledCount > 0 && (
+          <div role="status" ref={cancelledNoticeRef} tabIndex={-1} className="rounded-2xl focus-visible:outline-2 focus-visible:outline-warning">
             <Alert status="success">
               <Alert.Indicator />
               <Alert.Content>

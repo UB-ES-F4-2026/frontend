@@ -491,6 +491,19 @@ describe("Mis oportunidades: cancel·lar una oportunitat (US06.2)", () => {
     expect(walletRequests()).toBe(1);
   });
 
+  it("després de cancel·lar, el focus va a l'avís: el botó que havia obert el diàleg ja no hi és", async () => {
+    post.mockResolvedValue({});
+    renderPage();
+    const user = await openCancel("Nave en Terrassa");
+    response = WITHOUT_NAVE;
+
+    await user.click(confirmButton());
+
+    const notice = (await screen.findByText("Oportunidad cancelada correctamente.")).closest("[role='status']");
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.queryByRole("article", { name: "Nave en Terrassa" })).not.toBeInTheDocument();
+  });
+
   it("sense imports compromesos la cancel·la sense tornar a consultar el saldo", async () => {
     post.mockResolvedValue({});
     renderPage();
@@ -514,6 +527,7 @@ describe("Mis oportunidades: cancel·lar una oportunitat (US06.2)", () => {
     expect(confirmButton()).toHaveTextContent("Cancelando…");
     expect(confirmButton()).toBeDisabled();
     expect(dialog().getByRole("button", { name: "Volver" })).toBeDisabled();
+    expect(dialog().getByText("¿Seguro que quieres cancelar esta oportunidad?").parentElement).toHaveAttribute("aria-busy", "true");
     await user.click(confirmButton());
     await user.keyboard("{Escape}");
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
