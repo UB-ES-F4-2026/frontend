@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { fintechDel, fintechGet, fintechPost, fintechPut, ApiError, RequestStatus } from "../service/api";
+import { fintechDel, fintechGet, fintechPost, fintechPut, notifySessionExpired, ApiError, RequestStatus } from "../service/api";
 import {
   commitmentNoun,
   insufficientFundsMessage,
@@ -7,7 +7,12 @@ import {
   INVALID_AMOUNT_MESSAGE,
   type CommitmentNoun,
 } from "../pages/opportunities/dialogs/contributionAmount";
-import { useAuthStore } from "./useAuthStore";
+import {
+  REQUIRED_FIELD,
+  type AnnouncementDraft,
+  type AnnouncementErrors,
+} from "../pages/my-opportunities/announcementForm";
+import { getSessionRevision, useAuthStore } from "./useAuthStore";
 import { useWalletStore } from "./useWalletStore";
 
 export type OpportunityType = "real_estate" | "equity";
@@ -297,6 +302,8 @@ export interface PromoterOpportunity {
   created_at: string;
   // Les pendents de revisió encara no tenen detall públic.
   is_public: boolean;
+  // Si admet novetats (US06.3): publicada i no tancada, tingui inversors o no.
+  can_publish_announcements: boolean;
 }
 
 export interface PromoterOpportunitiesSummary {
@@ -319,12 +326,39 @@ interface PromotingEntityListItem {
   legal_name: string;
 }
 
+// Resposta 201 de POST /api/opportunities/{id}/announcements (backend: AnnouncementRead).
+export interface AnnouncementRead {
+  id: number;
+  opportunity_id: number;
+  title: string;
+  message: string;
+  published_at: string;
+}
+
+export const PUBLISH_ANNOUNCEMENT_ERROR = "No se ha podido publicar la novedad. Inténtalo de nuevo.";
+
+// El cos d'un 422 és `{ detail: [...] }`, i cada error indica a `loc` quin camp ha rebutjat el
+// backend: ["body", "title"] o ["body", "message"].
+const announcementFieldErrors = (body: unknown): AnnouncementErrors => {
+  const errors: AnnouncementErrors = {};
+  const details = typeof body === "object" && body !== null && "detail" in body ? body.detail : null;
+  if (!Array.isArray(details)) return errors;
+  for (const detail of details) {
+    if (typeof detail !== "object" || detail === null || !Array.isArray(detail.loc)) continue;
+    const [source, field]: unknown[] = detail.loc;
+    if (source === "body" && (field === "title" || field === "message")) errors[field] = REQUIRED_FIELD;
+  }
+  return errors;
+};
+
 export const MY_OPPORTUNITIES_ERROR = "No se han podido cargar tus oportunidades.";
 
 // Descarta respuestas de peticiones de detalle que ya han sido sustituidas por otra.
 let latestDetailRequest = 0;
 // El mateix per a «Mis oportunidades»: només compta l'última consulta.
 let latestMineRequest = 0;
+// I per a «Publicar novedad»: una resposta que arriba després de tancar el formulari es descarta.
+let publishRevision = 0;
 
 // Llegeix el detall `id` sense passar per «loading». Retorna null si falla o si mentrestant
 // s'ha començat a carregar un altre detall.
@@ -418,6 +452,13 @@ interface OpportunityState {
   // Crea l'oportunitat pendent de revisió. Mai llança: retorna null si falla.
   createOpportunity: (metadata: OpportunityCreateMetadata, images: File[]) => Promise<Opportunity | null>;
   resetCreation: () => void;
+  publishStatus: "idle" | RequestStatus;
+  // Missatge general d'error; "" amb la sessió caducada o si el 422 s'ha pogut assignar als camps.
+  publishDetails: string;
+  publishFieldErrors: AnnouncementErrors;
+  // Publica una novetat de l'oportunitat. Mai llança: retorna null si falla.
+  publishAnnouncement: (opportunityId: number, draft: AnnouncementDraft) => Promise<AnnouncementRead | null>;
+  resetPublication: () => void;
 }
 
 export const useOpportunityStore = create<OpportunityState>((set, get) => ({
@@ -626,6 +667,54 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
         }
     },
     resetCreation: () => set({ createStatus: "idle", createDetails: "" }),
+    publishStatus: "idle",
+    publishDetails: "",
+    publishFieldErrors: {},
+    publishAnnouncement: async (opportunityId, draft) => {
+        // Evita publicar dues vegades la mateixa novetat amb un doble clic.
+        if (get().publishStatus === "loading") return null;
+        const revision = ++publishRevision;
+        // La publicació pertany a la sessió que la inicia: si mentrestant s'ha tancat o ha entrat
+        // un altre compte, la resposta no pot tocar el formulari ni expulsar la sessió nova.
+        const session = getSessionRevision();
+        const sameSession = () => session === getSessionRevision();
+        set({ publishStatus: "loading", publishDetails: "", publishFieldErrors: {} });
+        try {
+            // El client no avisa SessionManager d'un 401: el 401 d'una sessió anterior tancaria la nova.
+            const created = await fintechPost<AnnouncementRead>(
+                `/opportunities/${opportunityId}/announcements`,
+                { title: draft.title, message: draft.message },
+                { skipSessionRedirect: true },
+            );
+            // El formulari s'ha tancat mentrestant: la resposta no pot tocar el d'una altra obertura.
+            if (!sameSession() || revision !== publishRevision) return null;
+            // Publicar no canvia l'oportunitat: no cal tornar a llegir «Mis oportunidades».
+            set({ publishStatus: "success", publishDetails: "", publishFieldErrors: {} });
+            return created;
+        } catch (error: unknown) {
+            if (!sameSession()) return null;
+            const sessionExpired = error instanceof ApiError && error.status === 401;
+            // La sessió que ha publicat és l'actual i ha caducat: SessionManager porta al login.
+            if (sessionExpired) notifySessionExpired();
+            if (revision !== publishRevision) return null;
+            const fieldErrors = error instanceof ApiError && error.status === 422
+                ? announcementFieldErrors(error.details)
+                : {};
+            const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+            // Amb la sessió caducada el formulari no mostra res: ja es va cap al login.
+            set({
+                publishStatus: "error",
+                publishDetails: hasFieldErrors || sessionExpired ? "" : PUBLISH_ANNOUNCEMENT_ERROR,
+                publishFieldErrors: fieldErrors,
+            });
+            return null;
+        }
+    },
+    resetPublication: () => {
+        // Descarta la publicació en curs: la seva resposta ja no s'aplicarà.
+        publishRevision++;
+        set({ publishStatus: "idle", publishDetails: "", publishFieldErrors: {} });
+    },
     myOpportunitiesStatus: "idle",
     myOpportunitiesError: "",
     myOpportunities: null,

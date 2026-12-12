@@ -92,6 +92,12 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
 | | c4, c9 | — (component compartit, provat al flux immobiliari) | F `CreateOpportunity.integration` | F `opportunityDraft`, `CreateOpportunity` |
+| US06.3 Publicar novetats | c1, c2, c6, c7, c10 | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `announcementForm` |
+| | c3 · publicar i tornar amb «Novedad publicada correctamente.» | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `useOpportunityStore` |
+| | c3 · els inversors la reben a «Notificaciones», c4 | — (pantalla de la US05.3, frontend#122) | B `test_announcements`, `test_notifications` | B `test_announcement_models` |
+| | c5, c8 (entitat aliena, sense entitat) | — (només API) | B `test_announcements` | F `useOpportunityStore` |
+| | c8 · sense sessió, també si es perd amb el formulari obert | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `useOpportunityStore` |
+| | c9 | — (cal provocar un error del servidor) | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `useOpportunityStore` |
 
 ## Criteris sense prova funcional
 
@@ -138,6 +144,8 @@ issue o una decisió de producte sobre la targeta.
 | Concurrència (SPK02) | No es pot provocar des del navegador | `test_opportunity_commitments`, `test_wallet_flows_integration` |
 | Error inesperat en retirar un compromís (US03.2 c10) | No es pot provocar a l'entorn E2E | `MyInvestments.integration`, `MyInvestments`, `useInvestmentStore` |
 | Retirar el compromís d'un altre usuari (US03.2 c11) | La interfície només mostra els compromisos propis | `test_commitment_retirement_integration` |
+| Error en publicar una novetat (US06.3 c9) | L'entorn E2E no pot fer fallar el backend | `MyOpportunities.integration`, `test_announcements` |
+| Privacitat i protecció de les novetats (US06.3 c5, c8) | No hi ha cap pantalla que intenti publicar en una oportunitat aliena | `test_announcements` |
 
 ## Mètrica de cobertura per criteri
 

@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Alert, Button, Card, Spinner } from "@heroui/react";
 import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
 import { formatEuroCents } from "../../service/money";
 import { useAuthStore } from "../../store/useAuthStore";
-import { useOpportunityStore } from "../../store/useOpportunityStore";
+import { useOpportunityStore, type PromoterOpportunity } from "../../store/useOpportunityStore";
 import { readCreatedOpportunity } from "./createdOpportunity";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
+import PublishAnnouncementDialog from "./PublishAnnouncementDialog";
 
 const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
@@ -19,6 +20,10 @@ export default function MyOpportunitiesPage() {
   const navigate = useNavigate();
   const [notice] = useState(() => readCreatedOpportunity(location.state));
   const [choosingType, setChoosingType] = useState(false);
+  // Oportunitat del formulari «Publicar novedad» obert (US06.3) i avís en tornar-ne.
+  const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
+  const [announcementPublished, setAnnouncementPublished] = useState(false);
+  const announcementRef = useRef<HTMLDivElement>(null);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useOpportunityStore((state) => state.myOpportunitiesStatus);
@@ -31,6 +36,14 @@ export default function MyOpportunitiesPage() {
   useEffect(() => {
     if (location.state) navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
+
+  // En mòbil el botó és a la targeta, molt per sota de l'avís: en publicar, la pàgina es desplaça
+  // fins a l'avís si no es veu. Amb «nearest», si ja és visible (escriptori) no es mou.
+  useEffect(() => {
+    if (!announcementPublished) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    announcementRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, [announcementPublished]);
 
   // Cada visita torna a consultar l'estat: els imports i els terminis canvien amb el temps.
   useEffect(() => {
@@ -73,6 +86,22 @@ export default function MyOpportunitiesPage() {
           </div>
         )}
 
+        {/* La regió és sempre al DOM perquè els lectors de pantalla anunciïn l'avís quan hi entra:
+            una regió que apareix ja amb el text no sempre s'anuncia. Buida, el marge negatiu
+            compensa el `gap` de la columna i no ocupa espai. `scroll-mt-24` el deixa sota la capçalera
+            fixa quan s'hi desplaça la pàgina. */}
+        <div ref={announcementRef} role="status" className="scroll-mt-24 empty:-mt-6">
+          {/* Fons verd suau i text en verd fosc (tokens «soft» de HeroUI), com a la maqueta del PO. */}
+          {announcementPublished && (
+            <Alert status="success" className="border border-success/40 bg-success-soft">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title className="font-semibold">Novedad publicada correctamente.</Alert.Title>
+              </Alert.Content>
+            </Alert>
+          )}
+        </div>
+
         {(status === "idle" || status === "loading") && (
           <div role="status" className="flex items-center gap-3 py-12 text-muted">
             <Spinner size="sm" color="current" aria-hidden="true" />
@@ -113,7 +142,13 @@ export default function MyOpportunitiesPage() {
                 <ul className="flex flex-col gap-4">
                   {opportunities.map((opportunity) => (
                     <li key={opportunity.id}>
-                      <MyOpportunityCard opportunity={opportunity} />
+                      <MyOpportunityCard
+                        opportunity={opportunity}
+                        onPublishAnnouncement={(selected) => {
+                          setAnnouncementPublished(false);
+                          setPublishingIn(selected);
+                        }}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -124,6 +159,16 @@ export default function MyOpportunitiesPage() {
       </div>
 
       <OpportunityTypeDialog isOpen={choosingType} onClose={() => setChoosingType(false)} />
+      {publishingIn && (
+        <PublishAnnouncementDialog
+          opportunity={publishingIn}
+          onClose={() => setPublishingIn(null)}
+          onPublished={() => {
+            setPublishingIn(null);
+            setAnnouncementPublished(true);
+          }}
+        />
+      )}
     </div>
   );
 }
