@@ -1,6 +1,6 @@
 import { useAuthStore } from "../src/store/useAuthStore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fintechGet, fintechPatch } from "../src/service/api";
+import { ApiError, fintechGet, fintechPatch, fintechPost } from "../src/service/api";
 import {
   EDIT_ERRORS,
   EDIT_FORBIDDEN,
@@ -14,10 +14,12 @@ vi.mock("../src/service/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/service/api")>(),
   fintechGet: vi.fn(),
   fintechPatch: vi.fn(),
+  fintechPost: vi.fn(),
 }));
 
 const get = vi.mocked(fintechGet);
 const patch = vi.mocked(fintechPatch);
+const post = vi.mocked(fintechPost);
 const store = () => useOpportunityEditStore.getState();
 
 // Resposta de GET /api/me/opportunities/{id} (backend: PromoterOpportunityEditRead).
@@ -276,3 +278,90 @@ describe("saveOpportunity", () => {
      expect(await saving).toBe(false); expect(expired).not.toHaveBeenCalled();
    } finally { window.removeEventListener("auth:session-expired", expired); }
  });
+
+describe("cancelOpportunity", () => {
+  it("demana la cancel·lació a POST /opportunities/{id}/cancel, sense cos", async () => {
+    post.mockResolvedValue(response({ funding_status: "closed", can_manage: false }));
+
+    expect(await store().cancelOpportunity(31)).toBe(true);
+
+    expect(post).toHaveBeenCalledWith("/opportunities/31/cancel", undefined, { skipSessionRedirect: true });
+    expect(store()).toMatchObject({ cancelStatus: "success", cancelDetails: "" });
+  });
+
+  it("indica la càrrega i no cancel·la dues vegades amb un doble clic", async () => {
+    const pending = deferred<unknown>();
+    post.mockReturnValue(pending.promise);
+
+    const first = store().cancelOpportunity(31);
+    expect(store().cancelStatus).toBe("loading");
+    expect(await store().cancelOpportunity(31)).toBe(false);
+    pending.resolve(response());
+
+    expect(await first).toBe(true);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["té aportacions d'altres comptes o ja està cancel·lada (409)", new ApiError("Opportunity can no longer be modified", 409, null), EDIT_ERRORS.not_manageable],
+    ["ja no és de l'entitat (404)", new ApiError("Opportunity not found", 404, null), EDIT_ERRORS.not_manageable],
+    ["falla el servidor (500)", new ApiError("Internal Server Error", 500, null), EDIT_ERRORS.cancel],
+    ["falla la xarxa", new TypeError("Failed to fetch"), EDIT_ERRORS.cancel],
+    ["no té entitat promotora (403)", new ApiError("A promoting entity is required", 403, null), EDIT_ERRORS.cancel],
+    ["la sessió ha caducat (401)", new ApiError("Invalid or missing session", 401, null), ""],
+  ])("si %s, no cancel·la i ho explica", async (_, error, message) => {
+    post.mockRejectedValue(error);
+
+    expect(await store().cancelOpportunity(31)).toBe(false);
+    expect(store()).toMatchObject({ cancelStatus: "error", cancelDetails: message });
+  });
+
+  it("els textos de la cancel·lació són els de la història", () => {
+    expect(EDIT_ERRORS.cancel).toBe("No se ha podido cancelar la oportunidad. Inténtalo de nuevo.");
+    expect(EDIT_ERRORS.not_manageable).toBe("Esta oportunidad ya no se puede modificar o cancelar.");
+  });
+
+  it("després d'un error es pot tornar a provar", async () => {
+    post.mockRejectedValueOnce(new ApiError("Internal Server Error", 500, null)).mockResolvedValueOnce(response());
+
+    expect(await store().cancelOpportunity(31)).toBe(false);
+    expect(await store().cancelOpportunity(31)).toBe(true);
+    expect(store()).toMatchObject({ cancelStatus: "success", cancelDetails: "" });
+  });
+
+  it("resetCancel() treu l'error d'un intent anterior", async () => {
+    post.mockRejectedValue(new ApiError("Internal Server Error", 500, null));
+    await store().cancelOpportunity(31);
+
+    store().resetCancel();
+
+    expect(store()).toMatchObject({ cancelStatus: "idle", cancelDetails: "" });
+  });
+
+  it("el 401 notifica que la sessió ha caducat un cop desat l'estat", async () => {
+    const expired = vi.fn(() => expect(store().cancelStatus).toBe("error"));
+    window.addEventListener("auth:session-expired", expired);
+    try {
+      post.mockRejectedValue(new ApiError("Invalid or missing session", 401, null));
+
+      expect(await store().cancelOpportunity(31)).toBe(false);
+      expect(expired).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("auth:session-expired", expired);
+    }
+  });
+
+  it.each(["resetCancel", "reset", "session"])("descarta una resposta tardana després de %s", async (kind) => {
+    const pending = deferred<unknown>();
+    post.mockReturnValue(pending.promise);
+    const cancelling = store().cancelOpportunity(31);
+
+    if (kind === "resetCancel") store().resetCancel();
+    else if (kind === "reset") store().reset();
+    else useAuthStore.getState().clearSession();
+    pending.reject(new ApiError("Internal Server Error", 500, null));
+
+    expect(await cancelling).toBe(false);
+    expect(store()).toMatchObject({ cancelStatus: "idle", cancelDetails: "" });
+  });
+});

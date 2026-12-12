@@ -1,6 +1,6 @@
 import { getSessionRevision } from "./useAuthStore";
 import { create } from "zustand";
-import { ApiError, SESSION_EXPIRED, fintechGet, fintechPatch, type RequestStatus } from "../service/api";
+import { ApiError, SESSION_EXPIRED, fintechGet, fintechPatch, fintechPost, type RequestStatus } from "../service/api";
 import { INSUFFICIENT_FUNDS_MESSAGE } from "../pages/opportunities/dialogs/contributionAmount";
 import {
   CREATE_OPPORTUNITY_ERRORS,
@@ -14,7 +14,7 @@ import {
   type RealEstatePurpose,
 } from "./useOpportunityStore";
 
-// Edició d'una oportunitat pròpia (US06.2): dades actuals per omplir el formulari i desament.
+// Gestió d'una oportunitat pròpia (US06.2): dades actuals per omplir el formulari, desament i cancel·lació.
 
 // Dades de l'immoble tal com les desa el backend. Els decimals arriben com a text.
 export interface EditableRealEstate {
@@ -81,6 +81,7 @@ export const EDIT_FORBIDDEN = "forbidden";
 export const EDIT_ERRORS = {
   not_manageable: "Esta oportunidad ya no se puede modificar o cancelar.",
   save: "No se han podido guardar los cambios. Inténtalo de nuevo.",
+  cancel: "No se ha podido cancelar la oportunidad. Inténtalo de nuevo.",
   forbidden: "Necesitas una entidad promotora para editar oportunidades.",
   insufficient_funds: INSUFFICIENT_FUNDS_MESSAGE,
   invalid_image: CREATE_OPPORTUNITY_ERRORS.invalid_image,
@@ -176,6 +177,16 @@ const toSaveError = (error: unknown): string => {
   }
 };
 
+const toCancelError = (error: unknown): string => {
+  if (!(error instanceof ApiError)) return EDIT_ERRORS.cancel;
+  // SessionManager ja porta al login: el diàleg no mostra res.
+  if (error.status === 401) return "";
+  // 404: ja no és de l'entitat o no existeix; 409: té aportacions d'altres comptes, ja està
+  // cancel·lada o ha deixat de ser gestionable. El backend no ha canviat res.
+  if (error.status === 404 || error.status === 409) return EDIT_ERRORS.not_manageable;
+  return EDIT_ERRORS.cancel;
+};
+
 interface OpportunityEditState {
   status: "idle" | RequestStatus | "not_found";
   // Missatge per a l'usuari; EDIT_FORBIDDEN sense entitat promotora.
@@ -187,12 +198,18 @@ interface OpportunityEditState {
   // true si els canvis s'han desat.
   saveOpportunity: (id: number, update: OpportunityUpdate, images: File[]) => Promise<boolean>;
   resetSave: () => void;
+  cancelStatus: "idle" | RequestStatus;
+  cancelDetails: string;
+  // Cancel·la l'oportunitat i retorna a l'entitat els seus imports. true si s'ha cancel·lat.
+  cancelOpportunity: (id: number) => Promise<boolean>;
+  resetCancel: () => void;
   reset: () => void;
 }
 
 // Només compta l'última consulta; reset() descarta la que encara no ha acabat.
 let loadRevision = 0;
 let saveRevision = 0;
+let cancelRevision = 0;
 let loadController: AbortController | null = null;
 let loadingId: number | null = null;
 
@@ -202,6 +219,8 @@ export const useOpportunityEditStore = create<OpportunityEditState>((set, get) =
   opportunity: null,
   saveStatus: "idle",
   saveDetails: "",
+  cancelStatus: "idle",
+  cancelDetails: "",
 
   fetchOpportunity: async (id) => {
     if (get().status === "loading" && loadingId === id) return null;
@@ -256,13 +275,47 @@ export const useOpportunityEditStore = create<OpportunityEditState>((set, get) =
 
   resetSave: () => { saveRevision++; set({ saveStatus: "idle", saveDetails: "" }); },
 
+  cancelOpportunity: async (id) => {
+    // Evita cancel·lar dues vegades amb un doble clic a «Confirmar cancelación».
+    if (get().cancelStatus === "loading") return false;
+    const revision = ++cancelRevision;
+    const session = getSessionRevision();
+    // Una resposta d'una altra sessió no compta; si ningú no ha reiniciat l'estat, deixa de carregar
+    // perquè un intent posterior no quedi bloquejat.
+    const isCurrent = () => {
+      if (revision === cancelRevision && session === getSessionRevision()) return true;
+      if (revision === cancelRevision) set({ cancelStatus: "idle", cancelDetails: "" });
+      return false;
+    };
+    set({ cancelStatus: "loading", cancelDetails: "" });
+    try {
+      // Com en desar: el 401 es notifica després d'actualitzar l'estat, perquè tancar la sessió
+      // abans faria descartar aquesta mateixa resposta i el diàleg es quedaria carregant.
+      await fintechPost<unknown>(`/opportunities/${id}/cancel`, undefined, { skipSessionRedirect: true });
+      if (!isCurrent()) return false;
+      set({ cancelStatus: "success", cancelDetails: "" });
+      return true;
+    } catch (error: unknown) {
+      if (!isCurrent()) return false;
+      set({ cancelStatus: "error", cancelDetails: toCancelError(error) });
+      if (error instanceof ApiError && error.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED));
+      return false;
+    }
+  },
+
+  resetCancel: () => { cancelRevision++; set({ cancelStatus: "idle", cancelDetails: "" }); },
+
   // En sortir de l'edició o canviar de compte, les dades anteriors deixen d'existir.
   reset: () => {
     loadRevision++;
     saveRevision++;
+    cancelRevision++;
     loadController?.abort();
     loadController = null;
     loadingId = null;
-    set({ status: "idle", details: "", opportunity: null, saveStatus: "idle", saveDetails: "" });
+    set({
+      status: "idle", details: "", opportunity: null,
+      saveStatus: "idle", saveDetails: "", cancelStatus: "idle", cancelDetails: "",
+    });
   },
 }));

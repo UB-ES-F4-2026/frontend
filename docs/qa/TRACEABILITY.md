@@ -532,3 +532,28 @@ Els E2E creen un compte promotor i una oportunitat de cada tipus per intent
 mitjançant les rutes públiques de registre i creació. No modifiquen comptes ni
 oportunitats del seed. El diàleg d'Atrás conserva l'historial amb `useBlocker`;
 recarregar o tancar la pestanya usa l'avís natiu `beforeunload` del navegador.
+
+## US06.2 · Cancel·lar oportunitats (#125)
+
+Criteris de la història relacionats amb la cancel·lació. B és
+`test_opportunity_cancellation_integration.py` del backend.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| c1 · «Cancelar oportunidad» a les gestionables, també pendents | `cancel-opportunity.flow.ts` c1–c2 | F `MyOpportunities.test.tsx` (accions només amb `can_manage`) |
+| c2 · Les aportacions pròpies no ho impedeixen | `cancel-opportunity.flow.ts` c1–c2 i c9 (aportació inicial de 5.000,00 €) | B `test_cancels_and_returns_every_contribution_of_the_promoter` |
+| c3 · Bloqueig per aportacions externes actives | — (cap flux pot publicar la seva oportunitat: no hi ha ruta d'aprovació) | F `MyOpportunities.test.tsx` · B `test_an_active_contribution_of_another_investor_blocks_it` |
+| c7 · Diàleg amb títol, nom, pregunta i botons | `cancel-opportunity.flow.ts` c7 | F `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` |
+| c8 · «Volver» o tancar no canvia res | `cancel-opportunity.flow.ts` c8 («Volver», Escape i «Mi saldo») | F `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` |
+| c9 · Cancel·lació, retorn dels imports i avís | `cancel-opportunity.flow.ts` c9 (avís, llista, detall `404` i «Mi saldo») | F `CancelOpportunity.integration.test.tsx` (llista, resum i «Mi saldo») · B `test_a_cancelled_opportunity_is_no_longer_public_nor_fundable`, `test_a_failure_while_committing_leaves_everything_unchanged` |
+| c10 · Sense imports, el saldo no canvia | `cancel-opportunity.flow.ts` c10 | F `MyOpportunities.test.tsx` (sense frase de retorn ni consulta del saldo) · B `test_without_committed_amounts_the_balance_does_not_change` |
+| c11 · Protecció | `cancel-opportunity.flow.ts` c11 (una altra entitat rep `404`) | B `test_requires_a_session`, `test_a_user_without_a_promoting_entity_cannot_cancel`, `test_opportunities_of_another_entity_are_not_found` · F `CancelOpportunity.integration.test.tsx` (`401` porta al login) |
+| c12 · Deixa d'estar disponible | `cancel-opportunity.flow.ts` c12 (cancel·lada per una altra via amb el diàleg obert; s'abona una sola vegada) | F `useOpportunityEditStore.test.ts` (`404`, `409`), `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` · B `test_a_second_cancellation_is_rejected_and_returns_nothing_again`, `test_a_contribution_that_arrives_first_blocks_the_cancellation`, `test_two_simultaneous_cancellations_return_the_amounts_once` |
+| c13 · Error en cancel·lar | — (cal que falli l'API) | F `useOpportunityEditStore.test.ts` (`500`, xarxa), `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` (error i reintent) |
+| c14 · Recuperar la gestió després de retirar | — (cal una oportunitat publicada) | B `test_a_retired_contribution_of_another_investor_does_not_block_it` · F `MyOpportunities.test.tsx` (les accions segueixen `can_manage`) |
+| Tasca · Evitar el doble enviament | — | F `useOpportunityEditStore.test.ts`, `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` (una sola petició amb doble clic i Escape) |
+
+Els fluxos registren una entitat promotora per intent i hi creen les oportunitats
+per l'API de creació; no modifiquen comptes ni oportunitats del seed. Quan hi
+hagi una ruta d'aprovació (US07.1), c3, c14 i la sortida del catàleg (c9) poden
+passar a funcional.
