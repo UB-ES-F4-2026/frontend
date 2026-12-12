@@ -211,7 +211,8 @@ describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la 
   const serve = (retire: () => Promise<Response>) => fetchMock.mockImplementation((url: string, init: RequestInit) => {
     const session = () => useAuthStore.getState().active_account;
     switch (`${init.method} ${url}`) {
-      case "GET /api/auth/me": return Promise.resolve(jsonResponse(accountA));
+      // També «Mis datos», que s'obre en entrar a «Mi espacio», demana el perfil del compte actual.
+      case "GET /api/auth/me": return Promise.resolve(jsonResponse(session()?.id === 2 ? accountB : accountA));
       case "GET /api/me/commitments": return Promise.resolve(jsonResponse(session()?.id === 2 ? investmentsB : twoCommitments));
       case `POST ${RETIRE_URL}`: return retire();
       case "POST /api/auth/logout": return Promise.resolve(new Response(null, { status: 204 }));
@@ -255,7 +256,9 @@ describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la 
     await user.type(screen.getByLabelText("Contraseña"), "Password1");
     await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     await screen.findByRole("heading", { level: 1, name: /Encuentra tu próxima/ });
-    await user.click(within(nav).getByRole("link", { name: "Mis inversiones" }));
+    // Des de la US01.10, «Mis inversiones» és una pestanya de «Mi espacio».
+    await user.click(within(nav).getByRole("link", { name: "Mi espacio" }));
+    await user.click(within(screen.getByRole("navigation", { name: "Secciones de Mi espacio" })).getByRole("link", { name: "Mis inversiones" }));
     expect(await screen.findByRole("article", { name: "Expansión de BioPack" })).toBeInTheDocument();
 
     // Arriba el 401 de la retirada d'A, que ja no té sessió.
@@ -271,7 +274,7 @@ describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la 
     expect(useAuthStore.getState().active_account?.id).toBe(2);
     expect(requests()).toEqual([
       "GET /api/auth/me", "GET /api/me/commitments", `POST ${RETIRE_URL}`,
-      "POST /api/auth/logout", "POST /api/auth/login", "GET /api/me/commitments",
+      "POST /api/auth/logout", "POST /api/auth/login", "GET /api/auth/me", "GET /api/me/commitments",
     ]);
   });
 

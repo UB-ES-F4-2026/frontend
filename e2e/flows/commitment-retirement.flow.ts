@@ -1,9 +1,10 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { createAccount, loginThroughUi, mainNav } from "../support/accounts";
+import { createAccount, loginThroughUi } from "../support/accounts";
 import { eur } from "../support/money";
 import { expectWalletBalance, openMyBalance, type CatalogItem } from "../support/pages";
 import { factValue, listCards, summary } from "../support/portfolio";
 import { MUTABLE, PORTFOLIO, SEEDED_FLOWS_PROMOTER, SEEDED_INVESTOR } from "../support/seed";
+import { openMySpaceSection } from "../support/my-space";
 
 const TITLE = MUTABLE.commitmentRetirement;
 // Saldo inicial i aportacions del flux: 3.000,00 € − (1.000,00 € + 500,00 € + 1.000,00 €) = 500,00 €
@@ -13,8 +14,9 @@ const FIRST = 100_000;
 const SECOND = 50_000;
 const THIRD = 100_000;
 
+// Des de la US01.10, «Mis inversiones» és una pestanya de «Mi espacio».
 const openMyInvestments = async (page: Page) => {
-  await mainNav(page).getByRole("link", { name: "Mis inversiones" }).click();
+  await openMySpaceSection(page, "Mis inversiones");
   await expect(page).toHaveURL(/\/my-investments$/);
   await expect(page.getByRole("heading", { level: 1, name: "Mis inversiones" })).toBeVisible();
 };
