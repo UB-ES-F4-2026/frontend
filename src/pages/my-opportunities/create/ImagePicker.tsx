@@ -1,24 +1,25 @@
 import { useId, useState, type ChangeEvent } from "react";
-import { ACCEPTED_IMAGE_TYPES, checkImage } from "./opportunityDraft";
+import { ACCEPTED_IMAGE_TYPES, checkImage, type DraftImage } from "./opportunityDraft";
 import ImageThumbnail from "./ImageThumbnail";
 import { ERROR_CLASS, HELP_CLASS, LABEL_CLASS } from "./formStyles";
 
 interface ImagePickerProps {
-  images: File[];
-  onChange: (images: File[]) => void;
+  images: DraftImage[];
+  onChange: (images: DraftImage[]) => void;
   // Error de validació del pas («Añade al menos una imagen.»).
   error?: string;
 }
 
-// Identificador estable per fitxer, perquè eliminar una imatge no torni a crear les altres.
-const fileKeys = new WeakMap<File, number>();
-let nextFileKey = 0;
-const keyOf = (file: File) => {
-  if (!fileKeys.has(file)) fileKeys.set(file, nextFileKey++);
-  return fileKeys.get(file);
+// Identificador estable per imatge, perquè eliminar-ne una no torni a crear les altres.
+const imageKeys = new WeakMap<DraftImage, number>();
+let nextImageKey = 0;
+const keyOf = (image: DraftImage) => {
+  if (!imageKeys.has(image)) imageKeys.set(image, nextImageKey++);
+  return imageKeys.get(image);
 };
 
-// Imatges de l'oportunitat: s'afegeixen al final i la primera és la portada.
+// Imatges de l'oportunitat: s'afegeixen al final i la primera és la portada. En editar, les que ja
+// estaven desades surten primer; com al backend, les noves sempre van darrere.
 export default function ImagePicker({ images, onChange, error }: ImagePickerProps) {
   const id = useId();
   // Fitxers descartats en l'última selecció, amb el motiu.
@@ -49,9 +50,9 @@ export default function ImagePicker({ images, onChange, error }: ImagePickerProp
     <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-1.5">
       <span id={`${id}-label`} className={LABEL_CLASS}>Imágenes</span>
       <ul className="flex flex-wrap gap-3">
-        {images.map((file, index) => (
-          <li key={keyOf(file)}>
-            <ImageThumbnail file={file} isCover={index === 0} onRemove={() => remove(index)} />
+        {images.map((image, index) => (
+          <li key={keyOf(image)}>
+            <ImageThumbnail image={image} isCover={index === 0} onRemove={() => remove(index)} />
           </li>
         ))}
         <li>

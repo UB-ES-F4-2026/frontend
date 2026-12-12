@@ -15,6 +15,8 @@ interface FundingStepProps {
   onRetryBalance: () => void;
   // Files pròpies del tipus que depenen de l'objectiu («Participación ofrecida»).
   extraRows?: [string, string][];
+  // Ajuda del camp «Tu aportación inicial»: en editar, només es reserva o es retorna la diferència.
+  initialHelp: string;
 }
 
 const AMOUNT_FIELDS = [
@@ -30,6 +32,7 @@ export default function FundingStep({
   balanceFailed,
   onRetryBalance,
   extraRows = [],
+  initialHelp,
 }: FundingStepProps) {
   return (
     <div className="flex flex-col gap-5">
@@ -113,9 +116,7 @@ export default function FundingStep({
           value={value.initial}
           onValueChange={(text, reason) => onChange("initial", text, reason === "blur")}
         />
-        <Description className={HELP_CLASS}>
-          Se reservará de tu saldo al enviar la oportunidad. Debe estar entre la aportación mínima y el objetivo.
-        </Description>
+        <Description className={HELP_CLASS}>{initialHelp}</Description>
         <FieldError className={ERROR_CLASS}>{errors.initial}</FieldError>
       </TextField>
     </div>

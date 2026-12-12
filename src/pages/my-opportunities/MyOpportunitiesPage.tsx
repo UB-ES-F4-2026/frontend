@@ -5,7 +5,7 @@ import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
 import { formatEuroCents } from "../../service/money";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useOpportunityStore } from "../../store/useOpportunityStore";
-import { readCreatedOpportunity } from "./createdOpportunity";
+import { readCreatedOpportunity, readEditedOpportunity } from "./createdOpportunity";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
@@ -13,11 +13,13 @@ import OpportunityTypeDialog from "./OpportunityTypeDialog";
 const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
 // «Mis oportunidades» (US05.2): resum i llista de les oportunitats de l'entitat promotora, també
-// les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1) comença aquí.
+// les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1) i l'edició (US06.2)
+// comencen aquí.
 export default function MyOpportunitiesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [notice] = useState(() => readCreatedOpportunity(location.state));
+  const [edited] = useState(() => readEditedOpportunity(location.state));
   const [choosingType, setChoosingType] = useState(false);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
@@ -68,6 +70,17 @@ export default function MyOpportunitiesPage() {
                   {notice.initialContributionCents !== null &&
                     ` Se han reservado ${formatEuroCents(notice.initialContributionCents)} de tu saldo como aportación inicial.`}
                 </Alert.Description>
+              </Alert.Content>
+            </Alert>
+          </div>
+        )}
+
+        {edited && (
+          <div role="status">
+            <Alert status="success">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>Cambios guardados correctamente.</Alert.Title>
               </Alert.Content>
             </Alert>
           </div>

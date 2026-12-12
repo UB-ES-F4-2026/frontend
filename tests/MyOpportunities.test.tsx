@@ -33,6 +33,7 @@ const opportunity = (overrides: Partial<PromoterOpportunity>): PromoterOpportuni
   date_published: "2026-11-02T09:00:00Z",
   created_at: "2026-11-01T09:00:00Z",
   is_public: true,
+  can_manage: false,
   ...overrides,
 });
 
@@ -95,11 +96,12 @@ function CurrentPath() {
   return <output aria-label="Ruta actual">{useLocation().pathname}</output>;
 }
 
-const renderPage = () =>
+const renderPage = (state: unknown = null) =>
   render(
-    <MemoryRouter initialEntries={["/my-opportunities"]}>
+    <MemoryRouter initialEntries={[{ pathname: "/my-opportunities", state }]}>
       <Routes>
         <Route path="/my-opportunities" element={<MyOpportunitiesPage />} />
+        <Route path="/my-opportunities/:id/edit" element={<h1>Edición</h1>} />
         <Route path="/opportunities/real-estate/:id" element={<h1>Detalle inmobiliario</h1>} />
         <Route path="/opportunities/equity/:id" element={<h1>Detalle empresarial</h1>} />
       </Routes>
@@ -316,5 +318,77 @@ describe("Mis oportunidades: càrrega i errors", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: "Crear oportunidad" })).toBeInTheDocument();
+  });
+});
+
+describe("Mis oportunidades: accions de gestió (US06.2)", () => {
+  // El backend calcula `can_manage`: pendent de revisió o en finançament i sense aportacions
+  // vigents d'altres comptes (les de la mateixa entitat no compten).
+  const MANAGEABLE: PromoterOpportunities = {
+    ...MOCKUP,
+    opportunities: [
+      { ...PENDING, can_manage: true },
+      opportunity({ id: 8, title: "Nave en Terrassa", investors_count: 1, committed_cents: 500_000, can_manage: true }),
+      { ...IN_FUNDING, can_manage: false },
+      FUNDED,
+      EXPIRED,
+    ],
+  };
+
+  it("mostra «Editar» i «Cancelar oportunidad» només a les gestionables, també a les pendents de revisió", async () => {
+    response = MANAGEABLE;
+    renderPage();
+    await screen.findByText("Piso en Girona");
+
+    const card = (title: string) => within(screen.getByRole("article", { name: title }));
+    const edit = (title: string) => card(title).queryByRole("link", { name: "Editar" });
+    const cancel = (title: string) => card(title).queryByRole("button", { name: "Cancelar oportunidad" });
+    expect(edit("Local comercial en Sabadell")).toHaveAttribute("href", "/my-opportunities/9/edit");
+    expect(edit("Nave en Terrassa")).toHaveAttribute("href", "/my-opportunities/8/edit");
+    expect(cancel("Local comercial en Sabadell")).toBeInTheDocument();
+    expect(cancel("Nave en Terrassa")).toBeInTheDocument();
+    for (const title of ["Piso en Girona", "Rehabilitación de edificio en Lleida", "Nave logística en Reus"]) {
+      expect(edit(title)).not.toBeInTheDocument();
+      expect(cancel(title)).not.toBeInTheDocument();
+    }
+  });
+
+  it("cada acció es descriu amb el títol de la seva oportunitat", async () => {
+    response = MANAGEABLE;
+    renderPage();
+
+    const article = await screen.findByRole("article", { name: "Local comercial en Sabadell" });
+    expect(within(article).getByRole("link", { name: "Editar" })).toHaveAccessibleDescription("Local comercial en Sabadell");
+    expect(within(article).getByRole("button", { name: "Cancelar oportunidad" })).toHaveAccessibleDescription(
+      "Local comercial en Sabadell",
+    );
+  });
+
+  it("«Editar» obre l'edició de l'oportunitat", async () => {
+    const user = userEvent.setup();
+    response = MANAGEABLE;
+    renderPage();
+
+    const article = await screen.findByRole("article", { name: "Nave en Terrassa" });
+    await user.click(within(article).getByRole("link", { name: "Editar" }));
+
+    expect(screen.getByRole("heading", { name: "Edición" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/my-opportunities\/8\/edit$/);
+  });
+
+  it("en tornar d'una edició desada mostra «Cambios guardados correctamente.»", async () => {
+    renderPage({ editedOpportunity: true });
+
+    // Un avís que s'anuncia (role="status") i que es manté un cop carregada la llista.
+    expect(screen.getByText("Cambios guardados correctamente.").closest("[role='status']")).not.toBeNull();
+    expect(await screen.findByText("Piso en Girona")).toBeInTheDocument();
+    expect(screen.getByText("Cambios guardados correctamente.")).toBeInTheDocument();
+  });
+
+  it("sense venir d'una edició no mostra l'avís", async () => {
+    renderPage({ editedOpportunity: "sí" });
+    await screen.findByText("Piso en Girona");
+
+    expect(screen.queryByText("Cambios guardados correctamente.")).not.toBeInTheDocument();
   });
 });

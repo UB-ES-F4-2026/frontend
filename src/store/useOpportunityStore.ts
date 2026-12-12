@@ -297,6 +297,9 @@ export interface PromoterOpportunity {
   created_at: string;
   // Les pendents de revisió encara no tenen detall públic.
   is_public: boolean;
+  // Si l'entitat encara la pot editar (US06.2): pendent de revisió o en finançament i sense
+  // aportacions vigents d'altres comptes. Les aportacions de la mateixa entitat no ho impedeixen.
+  can_manage: boolean;
 }
 
 export interface PromoterOpportunitiesSummary {

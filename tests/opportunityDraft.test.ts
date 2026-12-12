@@ -3,10 +3,12 @@ import {
   buildMetadata,
   EMPTY_FUNDING,
   EMPTY_GENERAL,
+  isoToMadridLocal,
   madridLocalToIso,
   validateFunding,
   validateGeneral,
 } from "../src/pages/my-opportunities/create/opportunityDraft";
+import { INSUFFICIENT_FUNDS_MESSAGE } from "../src/pages/opportunities/dialogs/contributionAmount";
 
 const NOW = Date.parse("2026-11-23T12:00:00Z");
 const funding = { target: "150.000", minimum: "100", deadline: "2027-01-31T23:59", initial: "" };
@@ -123,6 +125,49 @@ describe("buildMetadata", () => {
       deadline: "2027-01-31T22:59:00.000Z",
       initial_contribution_cents: null,
       business: { sector: "technology", phase: "idea", pre_investment_valuation_cents: 1_000_000 },
+    });
+  });
+});
+
+describe("isoToMadridLocal (US06.2)", () => {
+  it.each([
+    ["2027-01-31T22:59:00Z", "2027-01-31T23:59"],
+    ["2027-07-01T10:00:00+00:00", "2027-07-01T12:00"],
+    // Mitjanit a Madrid: 00 h, no 24 h.
+    ["2027-01-31T23:00:00Z", "2027-02-01T00:00"],
+  ])("escriu %s en hora de Madrid per al camp", (iso, local) => {
+    expect(isoToMadridLocal(iso)).toBe(local);
+  });
+
+  it("és la inversa de madridLocalToIso", () => {
+    expect(madridLocalToIso(isoToMadridLocal("2027-03-15T08:45:00.000Z"))).toBe("2027-03-15T08:45:00.000Z");
+  });
+
+  it("retorna un text buit si no és una data", () => {
+    expect(isoToMadridLocal("demà")).toBe("");
+  });
+});
+
+describe("validateFunding en editar (US06.2)", () => {
+  it("l'aportació inicial vigent no necessita saldo: només la part que la supera", () => {
+    const draft = { ...funding, initial: "8.000" };
+    // 5.000 € ja reservats + 3.000 € disponibles cobreixen 8.000 €.
+    expect(validateFunding(draft, 300_000, NOW, { reservedCents: 500_000 })).toHaveProperty("values");
+    expect(validateFunding(draft, 299_999, NOW, { reservedCents: 500_000 })).toEqual({
+      errors: { initial: INSUFFICIENT_FUNDS_MESSAGE },
+    });
+  });
+
+  it("mantenir o reduir l'aportació inicial no depèn del saldo, encara que no s'hagi pogut consultar", () => {
+    expect(validateFunding({ ...funding, initial: "5.000" }, null, NOW, { reservedCents: 500_000 })).toHaveProperty("values");
+    expect(validateFunding({ ...funding, initial: "1.000" }, 0, NOW, { reservedCents: 500_000 })).toHaveProperty("values");
+  });
+
+  it("l'objectiu ha de cobrir les aportacions posteriors de l'entitat i la inicial", () => {
+    const draft = { ...funding, target: "6.000", initial: "1.000" };
+    expect(validateFunding(draft, 0, NOW, { reservedCents: 100_000, otherCommittedCents: 500_000 })).toHaveProperty("values");
+    expect(validateFunding({ ...draft, target: "5.999" }, 0, NOW, { reservedCents: 100_000, otherCommittedCents: 500_000 })).toEqual({
+      errors: { target: "El objetivo de financiación no puede ser inferior al capital ya comprometido (6.000,00\u00a0€)." },
     });
   });
 });

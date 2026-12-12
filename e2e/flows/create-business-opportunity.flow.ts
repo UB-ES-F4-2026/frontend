@@ -164,7 +164,8 @@ export const registerCreateBusinessOpportunityFlow = () => {
         const card = page.getByRole("article", { name: title });
         await expect(card).toContainText("Empresarial");
         await expect(card).toContainText("Pendiente de revisión");
-        await expect(card.getByRole("link")).toHaveCount(0);
+        await expect(card.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+          await expect(card.getByRole("link", { name: "Editar", exact: true })).toBeVisible();
       });
 
       await test.step("US06.1.2 c8 · La aportación inicial queda reservada: 5.000,00 € y 1 inversor en la oportunidad, 3.000,00 € disponibles y 5.000,00 € comprometidos en «Mi saldo»", async () => {

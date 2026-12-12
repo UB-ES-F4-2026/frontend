@@ -111,6 +111,7 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
   it.each([
     "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
     "/saved-opportunities", "/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity",
+    "/my-opportunities/31/edit",
   ])("un visitant a %s acaba al login sense demanar cap dada privada", async (path) => {
     serve({ "GET /api/auth/me": NO_SESSION });
     const { nav } = renderApp(path);
@@ -158,7 +159,7 @@ describe("Rutes privades: GET /api/auth/me decideix qui hi entra", () => {
 });
 
 describe("Rutes d'entitat promotora: is_promoter de /api/auth/me", () => {
-  it.each(["/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity"])(
+  it.each(["/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity", "/my-opportunities/31/edit"])(
     "un compte sense entitat promotora veu l'avís a %s i no es demana cap dada de promotor",
     async (path) => {
       serve({ "GET /api/auth/me": reply(account({ is_promoter: false })) });
