@@ -19,6 +19,8 @@ import CreateOpportunityPage from "../pages/my-opportunities/create/CreateOpport
 import MySpaceLayout from "../pages/my-space/MySpaceLayout";
 import MyDataPage from "../pages/my-data/MyDataPage";
 import SavedOpportunitiesPage from "../pages/saved-opportunities/SavedOpportunitiesPage";
+import ModerationPanelPage from "../pages/moderation/ModerationPanelPage";
+import ModerationSectionPage from "../pages/moderation/ModerationSectionPage";
 
 import { useAuthStore } from "../store/useAuthStore";
 
@@ -56,6 +58,20 @@ export default function App() {
           <Route
             path="/my-opportunities/new/equity"
             element={<RequireAuth promoter><CreateOpportunityPage key="equity" type="equity" /></RequireAuth>}
+          />
+          {/* Panell de moderació (US07.0): fora de la barra de «Mi espacio», només per a moderadors. */}
+          <Route path="/moderation" element={<RequireAuth moderator><ModerationPanelPage /></RequireAuth>} />
+          <Route
+            path="/moderation/reviews"
+            element={<RequireAuth moderator><ModerationSectionPage key="reviews" activity="pending_review" /></RequireAuth>}
+          />
+          <Route
+            path="/moderation/acquisitions"
+            element={<RequireAuth moderator><ModerationSectionPage key="acquisitions" activity="pending_acquisition" /></RequireAuth>}
+          />
+          <Route
+            path="/moderation/failed-campaigns"
+            element={<RequireAuth moderator><ModerationSectionPage key="failed" activity="failed_campaign" /></RequireAuth>}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

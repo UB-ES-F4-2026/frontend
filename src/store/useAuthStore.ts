@@ -31,6 +31,8 @@ export interface RegisteredUser {
   created_at: string;
   // El backend (UserRead) sempre l'envia; absent es tracta com un compte sense entitat promotora.
   is_promoter?: boolean;
+  // Comptes amb permisos de moderació (US07.0). Absent es tracta com un compte no moderador.
+  is_moderator?: boolean;
 }
 
 // El token viu a la cookie HttpOnly; el store només conserva l’usuari.
