@@ -15,6 +15,17 @@ export const SEEDED_PROMOTER = {
   legalName: "Promotora Determinista E2E S.L.",
 };
 
+// Promotora de les oportunitats on escriuen els fluxos. També és de només lectura, amb una
+// excepció: el flux de «Publicar novedad» (US06.3) hi publica, i només a `ANNOUNCEMENTS_OPPORTUNITY`.
+export const SEEDED_FLOWS_PROMOTER = {
+  email: "promotora.flujos.e2e@fintech.com",
+  password: E2E_PASSWORD,
+  legalName: "Promotora de Flujos E2E S.L.",
+};
+
+// L'única oportunitat on un flux publica novetats. Publicar no en canvia imports ni recomptes.
+export const ANNOUNCEMENTS_OPPORTUNITY = "Rehabilitación Carrer Major";
+
 // Cartera de només lectura de `promotora.e2e`.
 export const PORTFOLIO = {
   realEstateInFunding: "Piso en Girona",

@@ -1,12 +1,19 @@
 import { Link } from "react-router";
+import { Button } from "@heroui/react";
 import type { PromoterOpportunity } from "../../store/useOpportunityStore";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
 import { detailPath, formatShortDate, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { publicationLabel } from "./myOpportunitiesFormat";
 
 // Una oportunitat de l'entitat: títol (enllaç al detall si és pública), tipus, data, estat,
-// progrés del finançament, nombre d'inversors i data límit.
-export default function MyOpportunityCard({ opportunity }: { opportunity: PromoterOpportunity }) {
+// progrés del finançament, nombre d'inversors i data límit. Les que admeten novetats ofereixen
+// «Publicar novedad» (US06.3).
+interface MyOpportunityCardProps {
+  opportunity: PromoterOpportunity;
+  onPublishAnnouncement?: (opportunity: PromoterOpportunity) => void;
+}
+
+export default function MyOpportunityCard({ opportunity, onPublishAnnouncement }: MyOpportunityCardProps) {
   return (
     <article
       aria-labelledby={`my-opportunity-${opportunity.id}`}
@@ -37,16 +44,30 @@ export default function MyOpportunityCard({ opportunity }: { opportunity: Promot
         targetCents={opportunity.target_amount_cents}
       />
 
-      <dl className="grid grid-cols-2 gap-4 text-sm lg:flex lg:flex-col lg:items-end lg:gap-2 lg:text-right">
-        <div>
-          <dt className="text-xs text-muted">Inversores</dt>
-          <dd className="text-lg font-semibold tabular-nums text-foreground">{opportunity.investors_count}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Fecha límite</dt>
-          <dd className="text-lg font-semibold text-foreground">{formatShortDate(opportunity.deadline)}</dd>
-        </div>
-      </dl>
+      <div className="flex flex-col gap-4 lg:items-end">
+        <dl className="grid grid-cols-2 gap-4 text-sm lg:flex lg:flex-col lg:items-end lg:gap-2 lg:text-right">
+          <div>
+            <dt className="text-xs text-muted">Inversores</dt>
+            <dd className="text-lg font-semibold tabular-nums text-foreground">{opportunity.investors_count}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Fecha límite</dt>
+            <dd className="text-lg font-semibold text-foreground">{formatShortDate(opportunity.deadline)}</dd>
+          </div>
+        </dl>
+        {/* Accions de l'oportunitat, sota els inversors i la data límit. */}
+        {opportunity.can_publish_announcements && onPublishAnnouncement && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full lg:w-auto"
+            aria-label={`Publicar novedad en ${opportunity.title}`}
+            onPress={() => onPublishAnnouncement(opportunity)}
+          >
+            Publicar novedad
+          </Button>
+        )}
+      </div>
     </article>
   );
 }
