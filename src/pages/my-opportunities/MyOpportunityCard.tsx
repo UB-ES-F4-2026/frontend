@@ -8,7 +8,13 @@ import { publicationLabel } from "./myOpportunitiesFormat";
 // Una oportunitat de l'entitat: títol (enllaç al detall si és pública), tipus, data, estat,
 // progrés del finançament, nombre d'inversors i data límit. Si encara és gestionable (US06.2),
 // també les accions «Editar» i «Cancelar oportunidad».
-export default function MyOpportunityCard({ opportunity }: { opportunity: PromoterOpportunity }) {
+interface MyOpportunityCardProps {
+  opportunity: PromoterOpportunity;
+  // Obre la confirmació de la cancel·lació; la pàgina en fa la petició.
+  onCancel: (opportunity: PromoterOpportunity) => void;
+}
+
+export default function MyOpportunityCard({ opportunity, onCancel }: MyOpportunityCardProps) {
   const titleId = `my-opportunity-${opportunity.id}`;
   return (
     <article
@@ -63,8 +69,13 @@ export default function MyOpportunityCard({ opportunity }: { opportunity: Promot
             >
               Editar
             </Link>
-            {/* Encara sense acció: el diàleg de confirmació i la crida a l'API són d'una altra tasca. */}
-            <Button variant="outline" size="sm" aria-describedby={titleId} className="w-full sm:w-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-describedby={titleId}
+              className="w-full sm:w-auto"
+              onPress={() => onCancel(opportunity)}
+            >
               Cancelar oportunidad
             </Button>
           </div>

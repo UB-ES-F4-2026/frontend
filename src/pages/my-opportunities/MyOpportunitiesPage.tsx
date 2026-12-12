@@ -4,7 +4,10 @@ import { Alert, Button, Card, Spinner } from "@heroui/react";
 import PromoterOnlyNotice from "../../components/PromoterOnlyNotice";
 import { formatEuroCents } from "../../service/money";
 import { useAuthStore } from "../../store/useAuthStore";
-import { useOpportunityStore } from "../../store/useOpportunityStore";
+import { useOpportunityEditStore } from "../../store/useOpportunityEditStore";
+import { useOpportunityStore, type PromoterOpportunity } from "../../store/useOpportunityStore";
+import { useWalletStore } from "../../store/useWalletStore";
+import CancelOpportunityDialog from "./CancelOpportunityDialog";
 import { readCreatedOpportunity, readEditedOpportunity } from "./createdOpportunity";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
@@ -13,14 +16,18 @@ import OpportunityTypeDialog from "./OpportunityTypeDialog";
 const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
 // «Mis oportunidades» (US05.2): resum i llista de les oportunitats de l'entitat promotora, també
-// les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1) i l'edició (US06.2)
-// comencen aquí.
+// les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1), l'edició i la
+// cancel·lació (US06.2) comencen aquí.
 export default function MyOpportunitiesPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [notice] = useState(() => readCreatedOpportunity(location.state));
-  const [edited] = useState(() => readEditedOpportunity(location.state));
+  const [notice, setNotice] = useState(() => readCreatedOpportunity(location.state));
+  const [edited, setEdited] = useState(() => readEditedOpportunity(location.state));
   const [choosingType, setChoosingType] = useState(false);
+  // Diàleg de cancel·lació: l'oportunitat es conserva en tancar-lo, per a l'animació de sortida.
+  const [toCancel, setToCancel] = useState<PromoterOpportunity | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
 
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useOpportunityStore((state) => state.myOpportunitiesStatus);
@@ -28,6 +35,8 @@ export default function MyOpportunitiesPage() {
   const data = useOpportunityStore((state) => state.myOpportunities);
   const promoterName = useOpportunityStore((state) => state.promoterName);
   const fetchMyOpportunities = useOpportunityStore((state) => state.fetchMyOpportunities);
+  const resetCancel = useOpportunityEditStore((state) => state.resetCancel);
+  const fetchBalance = useWalletStore((state) => state.fetchBalance);
 
   // L'avís es mostra una vegada: es treu de l'historial perquè no torni en recarregar.
   useEffect(() => {
@@ -38,6 +47,35 @@ export default function MyOpportunitiesPage() {
   useEffect(() => {
     if (accountId !== undefined) void fetchMyOpportunities(accountId);
   }, [accountId, fetchMyOpportunities]);
+
+  // En sortir de la pàgina, una cancel·lació que encara no ha respost ja no actualitza res.
+  useEffect(() => resetCancel, [resetCancel]);
+
+  const openCancel = (opportunity: PromoterOpportunity) => {
+    resetCancel();
+    setToCancel(opportunity);
+    setConfirmingCancel(true);
+  };
+
+  const closeCancel = () => {
+    // Si un intent ha fallat, l'oportunitat pot haver canviat (o haver-se cancel·lat sense resposta).
+    const failed = useOpportunityEditStore.getState().cancelStatus === "error";
+    setConfirmingCancel(false);
+    resetCancel();
+    if (failed && accountId !== undefined) void fetchMyOpportunities(accountId);
+  };
+
+  const onCancelled = (opportunity: PromoterOpportunity) => {
+    setConfirmingCancel(false);
+    resetCancel();
+    // Només es veu l'avís de l'última acció.
+    setNotice(null);
+    setEdited(false);
+    setCancelled(true);
+    // La cancel·lada deixa la llista i el resum canvia; si tenia imports, el saldo també.
+    if (accountId !== undefined) void fetchMyOpportunities(accountId);
+    if (opportunity.committed_cents > 0) void fetchBalance();
+  };
 
   // El backend no reconeix l'entitat: el mateix avís que per als comptes sense entitat.
   if (status === "error" && error === "forbidden") return <PromoterOnlyNotice />;
@@ -86,6 +124,17 @@ export default function MyOpportunitiesPage() {
           </div>
         )}
 
+        {cancelled && (
+          <div role="status">
+            <Alert status="success">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>Oportunidad cancelada correctamente.</Alert.Title>
+              </Alert.Content>
+            </Alert>
+          </div>
+        )}
+
         {(status === "idle" || status === "loading") && (
           <div role="status" className="flex items-center gap-3 py-12 text-muted">
             <Spinner size="sm" color="current" aria-hidden="true" />
@@ -126,7 +175,7 @@ export default function MyOpportunitiesPage() {
                 <ul className="flex flex-col gap-4">
                   {opportunities.map((opportunity) => (
                     <li key={opportunity.id}>
-                      <MyOpportunityCard opportunity={opportunity} />
+                      <MyOpportunityCard opportunity={opportunity} onCancel={openCancel} />
                     </li>
                   ))}
                 </ul>
@@ -137,6 +186,12 @@ export default function MyOpportunitiesPage() {
       </div>
 
       <OpportunityTypeDialog isOpen={choosingType} onClose={() => setChoosingType(false)} />
+      <CancelOpportunityDialog
+        isOpen={confirmingCancel}
+        opportunity={toCancel}
+        onClose={closeCancel}
+        onCancelled={onCancelled}
+      />
     </div>
   );
 }
