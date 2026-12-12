@@ -81,11 +81,12 @@ export default function MyOpportunitiesPage() {
             una regió que apareix ja amb el text no sempre s'anuncia. Buida, el marge negatiu
             compensa el `gap` de la columna i no ocupa espai. */}
         <div role="status" className="empty:-mt-6">
+          {/* Fons verd suau i text en verd fosc (tokens «soft» de HeroUI), com a la maqueta del PO. */}
           {announcementPublished && (
-            <Alert status="success">
+            <Alert status="success" className="border border-success/40 bg-success-soft">
               <Alert.Indicator />
               <Alert.Content>
-                <Alert.Description>Novedad publicada correctamente.</Alert.Description>
+                <Alert.Title className="font-semibold">Novedad publicada correctamente.</Alert.Title>
               </Alert.Content>
             </Alert>
           )}
