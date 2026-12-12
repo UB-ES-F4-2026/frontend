@@ -11,9 +11,13 @@ interface ReviewStepProps {
   // Files pròpies del tipus a la secció «Financiación» («Participación ofrecida»).
   fundingRows: [string, string][];
   funding: FundingValues;
+  // Saldo de què es pot disposar per a l'aportació inicial (en editar, inclou la que ja hi ha).
   availableCents: number | null;
-  declared: boolean;
-  onDeclaredChange: (declared: boolean) => void;
+  // «Saldo disponible tras el envío» o, en editar, «tras guardar».
+  balanceLabel?: string;
+  // Declaració de veracitat, només en crear: sense, no es mostra.
+  declared?: boolean;
+  onDeclaredChange?: (declared: boolean) => void;
   // Índex del pas a editar: 0 general, 1 propi del tipus, 2 finançament.
   onEdit: (step: number) => void;
   isDisabled: boolean;
@@ -59,7 +63,8 @@ export default function ReviewStep({
   fundingRows,
   funding,
   availableCents,
-  declared,
+  balanceLabel = "Saldo disponible tras el envío",
+  declared = false,
   onDeclaredChange,
   onEdit,
   isDisabled,
@@ -92,25 +97,27 @@ export default function ReviewStep({
           {funding.initialCents !== null ? formatEuroCents(funding.initialCents) : "Sin aportación inicial"}
         </Row>
         {funding.initialCents !== null && availableCents !== null && (
-          <Row label="Saldo disponible tras el envío">{formatEuroCents(availableCents - funding.initialCents)}</Row>
+          <Row label={balanceLabel}>{formatEuroCents(availableCents - funding.initialCents)}</Row>
         )}
       </ReviewSection>
 
-      <Checkbox name="declaration" isSelected={declared} isDisabled={isDisabled} onChange={onDeclaredChange}>
-        <Checkbox.Content className="items-start gap-3">
-          <Checkbox.Control className="mt-0.5 size-4 shrink-0 border border-foreground/40">
-            <Checkbox.Indicator className={declared ? undefined : "invisible"}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-full">
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </Checkbox.Indicator>
-          </Checkbox.Control>
-          <Label className="text-sm text-foreground">
-            Declaro que la información es veraz y entiendo que la oportunidad será revisada antes de publicarse.
-          </Label>
-        </Checkbox.Content>
-      </Checkbox>
+      {onDeclaredChange && (
+        <Checkbox name="declaration" isSelected={declared} isDisabled={isDisabled} onChange={onDeclaredChange}>
+          <Checkbox.Content className="items-start gap-3">
+            <Checkbox.Control className="mt-0.5 size-4 shrink-0 border border-foreground/40">
+              <Checkbox.Indicator className={declared ? undefined : "invisible"}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-full">
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+              </Checkbox.Indicator>
+            </Checkbox.Control>
+            <Label className="text-sm text-foreground">
+              Declaro que la información es veraz y entiendo que la oportunidad será revisada antes de publicarse.
+            </Label>
+          </Checkbox.Content>
+        </Checkbox>
+      )}
     </div>
   );
 }

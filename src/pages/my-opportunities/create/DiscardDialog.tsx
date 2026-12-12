@@ -1,27 +1,42 @@
 import { AlertDialog, Button } from "@heroui/react";
+import { PRIMARY } from "./formStyles";
 
 interface DiscardDialogProps {
   isOpen: boolean;
   onKeepEditing: () => void;
   onDiscard: () => void;
+  heading?: string;
+  description?: string;
+  discardLabel?: string;
 }
 
-// Confirmació abans de sortir del formulari: no es crea res ni es reserva cap saldo.
-export default function DiscardDialog({ isOpen, onKeepEditing, onDiscard }: DiscardDialogProps) {
+// Confirmació abans de sortir del formulari sense enviar-lo: no es desa res ni es reserva cap saldo.
+// Segueix el disseny del mockup: text centrat, sense icona, i les dues accions de la mateixa mida.
+export default function DiscardDialog({
+  isOpen,
+  onKeepEditing,
+  onDiscard,
+  heading = "¿Descartar la oportunidad?",
+  description = "Se perderán los datos introducidos.",
+  discardLabel = "Descartar",
+}: DiscardDialogProps) {
   return (
     <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={(open) => { if (!open) onKeepEditing(); }}>
       <AlertDialog.Container>
         <AlertDialog.Dialog className="sm:max-w-md">
-          <AlertDialog.Header>
-            <AlertDialog.Icon status="danger" />
-            <AlertDialog.Heading>¿Descartar la oportunidad?</AlertDialog.Heading>
+          <AlertDialog.Header className="items-center text-center">
+            <AlertDialog.Heading className="text-lg font-semibold">{heading}</AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body>
-            <p className="text-sm text-muted">Se perderán los datos introducidos.</p>
+          <AlertDialog.Body className="text-center">
+            <p>{description}</p>
           </AlertDialog.Body>
-          <AlertDialog.Footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onPress={onKeepEditing}>Seguir editando</Button>
-            <Button variant="danger" onPress={onDiscard}>Descartar</Button>
+          <AlertDialog.Footer className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Button variant="outline" className="w-full sm:flex-1" onPress={onKeepEditing}>
+              Seguir editando
+            </Button>
+            <Button className={`${PRIMARY} w-full sm:flex-1`} onPress={onDiscard}>
+              {discardLabel}
+            </Button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
       </AlertDialog.Container>

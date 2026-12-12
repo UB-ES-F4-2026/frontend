@@ -96,7 +96,8 @@ export const registerMyOpportunitiesFlow = () => {
       });
 
       await test.step("US05.2 c6 · El título abre el detalle de la oportunidad; la pendiente de revisión no tiene enlace", async () => {
-        await expect(card(PORTFOLIO.pendingReview).getByRole("link")).toHaveCount(0);
+        await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: PORTFOLIO.pendingReview, exact: true })).toHaveCount(0);
+        await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: "Editar", exact: true })).toBeVisible();
 
         await card(PORTFOLIO.realEstateInFunding)
           .getByRole("link", { name: PORTFOLIO.realEstateInFunding })

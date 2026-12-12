@@ -126,7 +126,7 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
   it.each([
     "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
     "/saved-opportunities", "/notifications", "/notifications/31", "/my-opportunities", "/my-opportunities/new/equity",
-  ])("a %s només està actiu «Mi espacio»", (path) => {
+    "/my-opportunities/31/edit",  ])("a %s només està actiu «Mi espacio»", (path) => {
     useAuthStore.setState({ active_account: promoter });
     renderHeader(path);
     const active = navigation().getByRole("link", { name: "Mi espacio" });
