@@ -516,3 +516,12 @@ dels dos detalls i a les proves del component, sense simular l'API als E2E.
 | c1–c2 · Consulta pública sense modal | `RealEstate.test.tsx` i `Opportunities.integration.test.tsx`: accés directe i des de la targeta sense sessió |
 | c3 · Invertir requereix sessió | Mateixos fitxers: «Quiero invertir» porta al login sense obrir el formulari |
 | c4 · Regressió E2E | `real-estate-investment.flow.ts`, pas BUG07 c1–c3: catàleg, accés directe i login per invertir; amb sessió es conserva el formulari |
+
+## Notificacions
+
+| Història | Criteris | Funcional | Integració | Unitària |
+|---|---|---|---|---|
+| US05.3 | c1, c6 · accés i estat buit | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c3, c4, c7 · ordre, dades i no llegides | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c8–c10 · lectura persistent i reobertura | `notifications.flow` | F `Notifications.integration` | F `useNotificationStore` |
+| | c5 · privacitat; accés sense sessió | `notifications.flow` | F `PrivateRoutes.integration` | F `Notifications` |
