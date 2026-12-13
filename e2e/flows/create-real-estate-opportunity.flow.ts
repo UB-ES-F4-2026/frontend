@@ -324,10 +324,10 @@ export const registerCreateRealEstateOpportunityFlow = () => {
           await expect(investment.getByRole("definition")).toHaveText([eur(INITIAL)]);
           await expect(investment.getByRole("link")).toHaveCount(0);
 
-          // Compta al total compromès (el mateix import que a «Mi saldo»), però no com a «En financiación».
+          // La reserva inicial encara no és capital invertit ni un repartiment rebut (US08.3).
           const summary = page.getByLabel("Resumen", { exact: true });
-          await expect(summary.getByRole("term")).toHaveText(["Total comprometido", "Inversiones", "En financiación"]);
-          await expect(summary.getByRole("definition")).toHaveText([eur(INITIAL), "1", "0"]);
+          await expect(summary.getByRole("term")).toHaveText(["Capital invertido", "Total recibido", "Compromisos reservados"]);
+          await expect(summary.getByRole("definition")).toHaveText([eur(0), eur(0), eur(INITIAL)]);
         });
       },
     );
