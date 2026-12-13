@@ -46,13 +46,13 @@ const promoter = {
 const card = (overrides: Partial<PromoterOpportunity> & Pick<PromoterOpportunity, "id" | "title">): PromoterOpportunity => ({
   type: "real_estate", funding_status: "in_funding", target_amount_cents: 100_000_000,
   committed_cents: 0, investors_count: 0, deadline: "2027-01-31T22:59:00Z",
-  date_published: "2026-11-26T09:00:00Z", created_at: "2026-11-26T09:00:00Z", is_public: true, can_manage: false,
+  date_published: "2026-11-26T09:00:00Z", created_at: "2026-11-26T09:00:00Z", is_public: true, can_manage: false, can_publish_announcements: false,
   ...overrides,
 });
 // La del mockup: només hi ha l'aportació inicial de l'entitat (10.000,00 €), per això és gestionable.
 const VILASSAR = card({
   id: 8, title: "Construcción de bloque de pisos en Vilassar de Mar", funding_status: "pending_review",
-  committed_cents: 10_000_000, investors_count: 1, date_published: null, is_public: false, can_manage: true,
+  committed_cents: 10_000_000, investors_count: 1, date_published: null, is_public: false, can_manage: true, can_publish_announcements: false,
 });
 const GIRONA = card({ id: 7, title: "Piso en Girona", committed_cents: 4_510_000, investors_count: 14 });
 const BEFORE = {

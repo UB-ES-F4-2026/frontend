@@ -11,10 +11,11 @@ import { publicationLabel } from "./myOpportunitiesFormat";
 interface MyOpportunityCardProps {
   opportunity: PromoterOpportunity;
   // Obre la confirmació de la cancel·lació; la pàgina en fa la petició.
+  onPublishAnnouncement?: (opportunity: PromoterOpportunity) => void;
   onCancel: (opportunity: PromoterOpportunity) => void;
 }
 
-export default function MyOpportunityCard({ opportunity, onCancel }: MyOpportunityCardProps) {
+export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnnouncement }: MyOpportunityCardProps) {
   const titleId = `my-opportunity-${opportunity.id}`;
   return (
     <article
@@ -57,6 +58,18 @@ export default function MyOpportunityCard({ opportunity, onCancel }: MyOpportuni
             <dd className="text-lg font-semibold text-foreground">{formatShortDate(opportunity.deadline)}</dd>
           </div>
         </dl>
+        {/* Accions de l'oportunitat, sota els inversors i la data límit. */}
+        {opportunity.can_publish_announcements && onPublishAnnouncement && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full lg:w-auto"
+            aria-label={`Publicar novedad en ${opportunity.title}`}
+            onPress={() => onPublishAnnouncement(opportunity)}
+          >
+            Publicar novedad
+          </Button>
+        )}
 
         {/* El backend decideix si és gestionable: les aportacions d'altres comptes la bloquegen.
             Cada targeta té les seves accions: el títol diu a quina oportunitat s'apliquen. */}

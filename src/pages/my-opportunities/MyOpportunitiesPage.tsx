@@ -12,6 +12,7 @@ import { readCreatedOpportunity, readEditedOpportunity } from "./createdOpportun
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
+import PublishAnnouncementDialog from "./PublishAnnouncementDialog";
 
 const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
@@ -24,6 +25,11 @@ export default function MyOpportunitiesPage() {
   const [notice, setNotice] = useState(() => readCreatedOpportunity(location.state));
   const [edited, setEdited] = useState(() => readEditedOpportunity(location.state));
   const [choosingType, setChoosingType] = useState(false);
+  // Oportunitat del formulari «Publicar novedad» obert (US06.3) i avís en tornar-ne.
+  const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
+  const [announcementPublished, setAnnouncementPublished] = useState(false);
+  const announcementRef = useRef<HTMLDivElement>(null);
+
   // Diàleg de cancel·lació: l'oportunitat es conserva en tancar-lo, per a l'animació de sortida.
   const [toCancel, setToCancel] = useState<PromoterOpportunity | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -44,6 +50,14 @@ export default function MyOpportunitiesPage() {
   useEffect(() => {
     if (location.state) navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
+
+  // En mòbil el botó és a la targeta, molt per sota de l'avís: en publicar, la pàgina es desplaça
+  // fins a l'avís si no es veu. Amb «nearest», si ja és visible (escriptori) no es mou.
+  useEffect(() => {
+    if (!announcementPublished) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    announcementRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, [announcementPublished]);
 
   // Cada visita torna a consultar l'estat: els imports i els terminis canvien amb el temps.
   useEffect(() => {
@@ -85,6 +99,7 @@ export default function MyOpportunitiesPage() {
     setNotice(null);
     setEdited(false);
     setCancelledCount((count) => count + 1);
+    setAnnouncementPublished(false);
     // La cancel·lada deixa la llista i el resum canvia; si tenia imports, el saldo també.
     if (accountId !== undefined) void fetchMyOpportunities(accountId);
     if (opportunity.committed_cents > 0) void fetchBalance();
@@ -125,6 +140,22 @@ export default function MyOpportunitiesPage() {
             </Alert>
           </div>
         )}
+
+        {/* La regió és sempre al DOM perquè els lectors de pantalla anunciïn l'avís quan hi entra:
+            una regió que apareix ja amb el text no sempre s'anuncia. Buida, el marge negatiu
+            compensa el `gap` de la columna i no ocupa espai. `scroll-mt-24` el deixa sota la capçalera
+            fixa quan s'hi desplaça la pàgina. */}
+        <div ref={announcementRef} role="status" className="scroll-mt-24 empty:-mt-6">
+          {/* Fons verd suau i text en verd fosc (tokens «soft» de HeroUI), com a la maqueta del PO. */}
+          {announcementPublished && (
+            <Alert status="success" className="border border-success/40 bg-success-soft">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title className="font-semibold">Novedad publicada correctamente.</Alert.Title>
+              </Alert.Content>
+            </Alert>
+          )}
+        </div>
 
         {edited && (
           <div role="status">
@@ -188,7 +219,14 @@ export default function MyOpportunitiesPage() {
                 <ul className="flex flex-col gap-4">
                   {opportunities.map((opportunity) => (
                     <li key={opportunity.id}>
-                      <MyOpportunityCard opportunity={opportunity} onCancel={openCancel} />
+                      <MyOpportunityCard
+                        opportunity={opportunity}
+                        onCancel={openCancel}
+                        onPublishAnnouncement={(selected) => {
+                          setAnnouncementPublished(false);
+                          setPublishingIn(selected);
+                        }}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -199,6 +237,20 @@ export default function MyOpportunitiesPage() {
       </div>
 
       <OpportunityTypeDialog isOpen={choosingType} onClose={() => setChoosingType(false)} />
+      {publishingIn && (
+        <PublishAnnouncementDialog
+          opportunity={publishingIn}
+          onClose={() => setPublishingIn(null)}
+          onPublished={() => {
+            setPublishingIn(null);
+            setAnnouncementPublished(true);
+            setNotice(null);
+            setEdited(false);
+            setCancelledCount(0);
+          }}
+        />
+      )}
+
       <CancelOpportunityDialog
         isOpen={confirmingCancel}
         opportunity={toCancel}

@@ -92,6 +92,13 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
 | | c4, c9 | — (component compartit, provat al flux immobiliari) | F `CreateOpportunity.integration` | F `opportunityDraft`, `CreateOpportunity` |
+| US06.3 Publicar novetats | c1, c2, c6, c7, c10 | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `announcementForm` |
+| | c3 · publicar i tornar amb «Novedad publicada correctamente.» | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `useOpportunityStore` |
+| | c3 · els inversors la reben a «Notificaciones», c4 | `publish-announcement.flow` c3–c5: dos inversors, un amb dues aportacions, recepció única i lectura persistent | B `test_announcements`, `test_notifications` | B `test_announcement_models` |
+| | c5 · privacitat | `publish-announcement.flow` c3–c5: un usuari aliè no rep ni obre la novetat | B `test_announcements`, `test_notifications` | F `Notifications` |
+| | c8 (entitat aliena, sense entitat) | — (només API) | B `test_announcements` | F `useOpportunityStore` |
+| | c8 · sense sessió, també si es perd amb el formulari obert | `publish-announcement.flow` | F `MyOpportunities.integration` · B `test_announcements` | F `useOpportunityStore` |
+| | c9 | — (cal provocar un error del servidor) | F `MyOpportunities.integration` · B `test_announcements` | F `MyOpportunities`, `useOpportunityStore` |
 
 ## Criteris sense prova funcional
 
@@ -138,6 +145,8 @@ issue o una decisió de producte sobre la targeta.
 | Concurrència (SPK02) | No es pot provocar des del navegador | `test_opportunity_commitments`, `test_wallet_flows_integration` |
 | Error inesperat en retirar un compromís (US03.2 c10) | No es pot provocar a l'entorn E2E | `MyInvestments.integration`, `MyInvestments`, `useInvestmentStore` |
 | Retirar el compromís d'un altre usuari (US03.2 c11) | La interfície només mostra els compromisos propis | `test_commitment_retirement_integration` |
+| Error en publicar una novetat (US06.3 c9) | L'entorn E2E no pot fer fallar el backend | `MyOpportunities.integration`, `test_announcements` |
+| Protecció de les novetats en oportunitats alienes (US06.3 c8) | No hi ha cap pantalla que intenti publicar en una oportunitat aliena | `test_announcements` |
 
 ## Mètrica de cobertura per criteri
 
@@ -638,3 +647,19 @@ La menció «Decisió pendent» de l’exportació de Trello no reflecteix aques
 La història inclou la infraestructura del panell de US07.0 necessària per accedir
 a adquisicions i tornar al resum. Les llistes de revisió i campanyes fallides
 continuen provisionals i corresponen a US07.1 i US07.4; no es donen per completades.
+
+
+## US06.3 · Publicació i recepció després de la integració amb dev
+
+`publish-announcement.flow.ts` publica des del formulari real i comprova la
+recepció del mateix títol únic a dos comptes inversors propis de cada intent.
+Un compte ha fet dues aportacions i rep una sola notificació; tots dos comproven
+el text, l’estat sense llegir, la negreta i la persistència de la lectura.
+Un tercer compte, sense aportacions, no rep la novetat ni pot obrir el seu detall.
+En cancel·lar el formulari cap dels dos inversors rep la publicació cancel·lada.
+
+El flux de notificacions i el de publicació comparteixen una oportunitat
+publicable del seed, però només afirmen notificacions de títols únics dels seus
+propis intents. No afirmen totals globals ni imports que altres inversors puguin
+canviar. Per c10 es comparen les dades i condicions de l’oportunitat; els saldos
+i el rollback de publicació continuen coberts pel backend i la integració HTTP.

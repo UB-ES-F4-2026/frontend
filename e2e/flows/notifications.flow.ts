@@ -43,7 +43,8 @@ export function registerNotificationsFlow() {
     let detailUrl = "";
     await test.step("US05.3 c3, c4, c7 · Ordre, oportunitat, data, vista prèvia i no llegides", async () => {
       await page.reload();
-      const links = list.getByRole("link");
+      // Una altra novetat pot arribar mentre es consulta la llista; només s'afirma l'ordre de les pròpies.
+      const links = list.getByRole("link").filter({ hasText: new RegExp(messages.map((item) => item.title).join("|")) });
       await expect(links).toHaveCount(2);
       await expect(links.nth(0)).toContainText(newest.title);
       await expect(links.nth(1)).toContainText(messages[0].title);
