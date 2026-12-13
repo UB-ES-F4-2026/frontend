@@ -6,3 +6,7 @@ export const publicationLabel = (opportunity: PromoterOpportunity) =>
   opportunity.date_published
     ? `Publicada el ${formatShortDate(opportunity.date_published)}`
     : `Creada el ${formatShortDate(opportunity.created_at)}`;
+
+// Identificadors de la targeta, perquè la pàgina hi pugui tornar el focus.
+export const opportunityTitleId = (id: number) => `my-opportunity-${id}`;
+export const distributeButtonId = (id: number) => `distribute-funds-${id}`;

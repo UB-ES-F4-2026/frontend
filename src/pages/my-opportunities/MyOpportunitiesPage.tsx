@@ -9,6 +9,8 @@ import { useOpportunityStore, type PromoterOpportunity } from "../../store/useOp
 import { useWalletStore } from "../../store/useWalletStore";
 import CancelOpportunityDialog from "./CancelOpportunityDialog";
 import { readCreatedOpportunity, readEditedOpportunity } from "./createdOpportunity";
+import DistributeFundsDialog from "./DistributeFundsDialog";
+import { distributeButtonId, opportunityTitleId } from "./myOpportunitiesFormat";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
@@ -18,7 +20,7 @@ const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
 // «Mis oportunidades» (US05.2): resum i llista de les oportunitats de l'entitat promotora, també
 // les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1), l'edició i la
-// cancel·lació (US06.2) comencen aquí.
+// cancel·lació (US06.2) i el repartiment de fons (US08.1) comencen aquí.
 export default function MyOpportunitiesPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,6 +31,10 @@ export default function MyOpportunitiesPage() {
   const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
   const [announcementPublished, setAnnouncementPublished] = useState(false);
   const announcementRef = useRef<HTMLDivElement>(null);
+  // Oportunitat del diàleg «Repartir fondos» obert (US08.1).
+  const [distributingIn, setDistributingIn] = useState<PromoterOpportunity | null>(null);
+  // Oportunitat on ha de tornar el focus quan la llista torni a ser-hi (vegeu més avall).
+  const [distributeFocus, setDistributeFocus] = useState<number | null>(null);
 
   // Diàleg de cancel·lació: l'oportunitat es conserva en tancar-lo, per a l'animació de sortida.
   const [toCancel, setToCancel] = useState<PromoterOpportunity | null>(null);
@@ -77,6 +83,22 @@ export default function MyOpportunitiesPage() {
     });
     return () => cancelAnimationFrame(frame);
   }, [cancelledCount]);
+
+  // En tancar «Repartir fondos» després d'un error, la llista es torna a llegir i, mentre es
+  // carrega, desapareix el botó on el diàleg tornaria el focus. Quan torna, si el focus s'ha perdut,
+  // va al botó o, si ja no es pot repartir, al títol de l'oportunitat.
+  useEffect(() => {
+    if (distributeFocus === null || status === "idle" || status === "loading") return;
+    const frame = requestAnimationFrame(() => {
+      setDistributeFocus(null);
+      if (status !== "success" || document.activeElement !== document.body) return;
+      const target =
+        document.getElementById(distributeButtonId(distributeFocus)) ??
+        document.getElementById(opportunityTitleId(distributeFocus))?.querySelector("a");
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [distributeFocus, status]);
 
   const openCancel = (opportunity: PromoterOpportunity) => {
     resetCancel();
@@ -222,6 +244,7 @@ export default function MyOpportunitiesPage() {
                       <MyOpportunityCard
                         opportunity={opportunity}
                         onCancel={openCancel}
+                        onDistribute={setDistributingIn}
                         onPublishAnnouncement={(selected) => {
                           setAnnouncementPublished(false);
                           setPublishingIn(selected);
@@ -247,6 +270,18 @@ export default function MyOpportunitiesPage() {
             setNotice(null);
             setEdited(false);
             setCancelledCount(0);
+          }}
+        />
+      )}
+
+      {distributingIn && (
+        <DistributeFundsDialog
+          opportunity={distributingIn}
+          onClose={() => setDistributingIn(null)}
+          onRefresh={() => {
+            if (accountId === undefined) return;
+            setDistributeFocus(distributingIn.id);
+            void fetchMyOpportunities(accountId);
           }}
         />
       )}

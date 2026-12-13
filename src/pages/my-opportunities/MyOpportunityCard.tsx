@@ -1,22 +1,28 @@
 import { Link } from "react-router";
 import { Button, buttonVariants } from "@heroui/react";
 import type { PromoterOpportunity } from "../../store/useOpportunityStore";
+import Icon from "../opportunities/common/OpportunityIcon";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
 import { detailPath, formatShortDate, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
-import { publicationLabel } from "./myOpportunitiesFormat";
+import { PRIMARY } from "./create/formStyles";
+import { distributeButtonId, opportunityTitleId, publicationLabel } from "./myOpportunitiesFormat";
 
 // Una oportunitat de l'entitat: títol (enllaç al detall si és pública), tipus, data, estat,
-// progrés del finançament, nombre d'inversors i data límit. Si encara és gestionable (US06.2),
-// també les accions «Editar» i «Cancelar oportunidad».
+// progrés del finançament, nombre d'inversors i data límit (o la de l'adquisició, si s'ha completat).
+// Amb l'adquisició completada, «Repartir fondos» (US08.1); si encara és gestionable (US06.2),
+// «Editar» i «Cancelar oportunidad».
 interface MyOpportunityCardProps {
   opportunity: PromoterOpportunity;
-  // Obre la confirmació de la cancel·lació; la pàgina en fa la petició.
   onPublishAnnouncement?: (opportunity: PromoterOpportunity) => void;
+  // Obre el diàleg del repartiment; la pàgina en fa la petició.
+  onDistribute?: (opportunity: PromoterOpportunity) => void;
+  // Obre la confirmació de la cancel·lació; la pàgina en fa la petició.
   onCancel: (opportunity: PromoterOpportunity) => void;
 }
 
-export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnnouncement }: MyOpportunityCardProps) {
-  const titleId = `my-opportunity-${opportunity.id}`;
+export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnnouncement, onDistribute }: MyOpportunityCardProps) {
+  const titleId = opportunityTitleId(opportunity.id);
+  const acquiredAt = opportunity.acquisition_completed_at;
   return (
     <article
       aria-labelledby={titleId}
@@ -45,6 +51,7 @@ export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnno
         status={opportunity.funding_status}
         committedCents={opportunity.committed_cents}
         targetCents={opportunity.target_amount_cents}
+        statusLabel={acquiredAt ? "Adquisición completada" : undefined}
       />
 
       <div className="flex flex-col gap-4">
@@ -53,12 +60,26 @@ export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnno
             <dt className="text-xs text-muted">Inversores</dt>
             <dd className="text-lg font-semibold tabular-nums text-foreground">{opportunity.investors_count}</dd>
           </div>
+          {/* Amb l'adquisició completada, la data límit ja no diu res: es mostra quan es va completar. */}
           <div>
-            <dt className="text-xs text-muted">Fecha límite</dt>
-            <dd className="text-lg font-semibold text-foreground">{formatShortDate(opportunity.deadline)}</dd>
+            <dt className="text-xs text-muted">{acquiredAt ? "Adquisición completada" : "Fecha límite"}</dt>
+            <dd className="text-lg font-semibold text-foreground">{formatShortDate(acquiredAt ?? opportunity.deadline)}</dd>
           </div>
         </dl>
-        {/* Accions de l'oportunitat, sota els inversors i la data límit. */}
+        {/* Accions de l'oportunitat, sota els inversors i la data límit. El backend decideix quan es
+            pot repartir: amb l'adquisició completada. */}
+        {opportunity.can_distribute && onDistribute && (
+          <Button
+            id={distributeButtonId(opportunity.id)}
+            size="sm"
+            aria-describedby={titleId}
+            className={`${PRIMARY} w-full lg:w-auto`}
+            onPress={() => onDistribute(opportunity)}
+          >
+            <Icon name="download" size={16} />
+            Repartir fondos
+          </Button>
+        )}
         {opportunity.can_publish_announcements && onPublishAnnouncement && (
           <Button
             variant="outline"
