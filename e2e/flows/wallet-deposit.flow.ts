@@ -21,7 +21,7 @@ export const registerWalletDepositFlow = () => {
         await loginThroughUi(page, account);
       });
 
-      await test.step("US04.2 c1 · En «Mi saldo», «Ingresar fondos» abre la pantalla con el importe, el mínimo de 0,50 € y el aviso de simulación", async () => {
+      await test.step("US04.2 c1 · En «Mi saldo», «Ingresar fondos» abre la pantalla con el importe y el mínimo de 0,50 €, sin avisos de simulación", async () => {
         await openMyBalance(page);
         await page.getByRole("link", { name: "Ingresar fondos" }).click();
 
@@ -29,11 +29,7 @@ export const registerWalletDepositFlow = () => {
         await expect(page.getByRole("heading", { level: 1, name: "Ingresar fondos" })).toBeVisible();
         await expect(amountField()).toHaveValue("");
         await expect(page.getByText(`Importe mínimo: ${eur(50)}`)).toBeVisible();
-        await expect(
-          page.getByText(
-            "Entorno de simulación: no se realizará ningún cargo real. Usa una tarjeta de prueba de Stripe.",
-          ),
-        ).toBeVisible();
+        await expect(page.getByText(/simulación/i)).toHaveCount(0);
       });
 
       await test.step("US04.2 c2 · «Continuar al pago» rechaza un importe inferior a 0,50 € y uno con más de dos decimales", async () => {

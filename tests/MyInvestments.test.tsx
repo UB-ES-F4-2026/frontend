@@ -111,10 +111,10 @@ describe("Mis inversiones: resum", () => {
     expect(stat("En financiación")).toHaveTextContent("2");
   });
 
-  it("indica que és un entorn de simulació", async () => {
+  it("no mostra cap avís de simulació (#132)", async () => {
     renderPage();
 
-    expect(screen.getByText("Entorno de simulación. Estos importes no representan dinero real.")).toBeInTheDocument();
+    expect(screen.queryByText(/simulación/i)).not.toBeInTheDocument();
   });
 });
 

@@ -30,7 +30,7 @@ export const registerWalletWithdrawalFlow = () => {
           await loginThroughUi(page, account);
         });
 
-        await test.step("US04.3 c1 · Desde «Mi saldo», «Retirar fondos» abre la pantalla con importe, IBAN, titular, saldo disponible y aviso de simulación", async () => {
+        await test.step("US04.3 c1 · Desde «Mi saldo», «Retirar fondos» abre la pantalla con importe, IBAN, titular y saldo disponible, sin avisos de simulación", async () => {
           await openMyBalance(page);
           await expectWalletBalance(page, BALANCE, 0);
           await page.getByRole("link", { name: "Retirar fondos" }).click();
@@ -41,9 +41,7 @@ export const registerWalletWithdrawalFlow = () => {
           await expect(ibanField()).toBeVisible();
           await expect(holderField()).toBeVisible();
           await expect(page.getByText(`Saldo disponible: ${eur(BALANCE)}`)).toBeVisible();
-          await expect(
-            page.getByText("Entorno de simulación: no se realizará ninguna transferencia real."),
-          ).toBeVisible();
+          await expect(page.getByText(/simulación/i)).toHaveCount(0);
         });
 
         await test.step("US04.3 c3 · «Retirar todo» rellena el importe con todo el saldo", async () => {
