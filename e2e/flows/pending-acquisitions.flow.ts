@@ -13,7 +13,7 @@ export function registerPendingAcquisitionsFlow() {
         await expect(page.getByRole("heading", { level: 1, name: "Adquisiciones pendientes" })).toBeVisible();
         await expect(page.getByText("Consulta y gestiona las oportunidades financiadas pendientes de completar.")).toBeVisible();
         const table = page.getByRole("table", { name: "Adquisiciones pendientes" });
-        await expect(table.getByRole("columnheader")).toHaveText(["Oportunidad", "Tipo", "Objetivo", "Financiado"]);
+        await expect(table.getByRole("columnheader")).toHaveText(["Oportunidad", "Tipo", "Objetivo", "Financiado", "Acción"]);
         const row = table.getByRole("row").filter({ has: page.getByRole("button", { name: PORTFOLIO.funded, exact: true }) });
         await expect(row.getByRole("cell").nth(1)).toHaveText("Inmobiliaria");
         await expect(row.getByRole("cell").nth(2)).toHaveText(/€/);

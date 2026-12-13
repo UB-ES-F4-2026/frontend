@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { ApiError, fintechGet, type RequestStatus } from "../service/api";
+import { ApiError, fintechGet, fintechPost, SESSION_EXPIRED, type RequestStatus } from "../service/api";
+import { getSessionRevision } from "./useAuthStore";
 import type {
   BusinessOpportunityGetResponse,
   OpportunityType,
@@ -45,10 +46,32 @@ export type ModerationOpportunityDetail = RealEstateOpportunityGetResponse | Bus
 // Error de les llistes de moderació i del detall superposat (US07.2, criteri 9).
 export const MODERATION_DATA_ERROR = "No se han podido cargar los datos. Inténtalo de nuevo.";
 
+// Resultat de completar una adquisició (US07.2, criteris 6 a 8).
+export const ACQUISITION_COMPLETED = "La adquisición se ha completado correctamente.";
+export const ACQUISITION_ALREADY_COMPLETED = "Esta adquisición ya se ha completado.";
+export const ACQUISITION_FAILED = "No se ha podido completar la adquisición. Inténtalo de nuevo.";
+
+export interface CompletionResult {
+  kind: "success" | "error";
+  message: string;
+}
+
+// Treu una adquisició completada del resum del panell, si ja està carregat: el recompte
+// d'«Adquisiciones pendientes» reflecteix el canvi sense esperar la propera consulta.
+const withoutAcquisition = (summary: ModerationSummary | null, id: number): ModerationSummary | null => {
+  if (!summary) return summary;
+  const activities = summary.activities.filter(
+    (activity) => !(activity.activity_type === "pending_acquisition" && activity.opportunity_id === id),
+  );
+  const removed = summary.activities.length - activities.length;
+  return { ...summary, activities, pending_acquisitions_count: Math.max(0, summary.pending_acquisitions_count - removed) };
+};
+
 // Només compta l'última consulta de cada recurs.
 let latestSummaryRequest = 0;
 let latestAcquisitionsRequest = 0;
 let latestDetailRequest = 0;
+let completionRevision = 0;
 
 // 403: el backend no reconeix el compte com a moderador. 401: SessionManager ja porta al login.
 const dataError = (error: unknown) =>
@@ -71,6 +94,12 @@ interface ModerationState {
   acquisitionsError: string;
   acquisitions: PendingAcquisition[];
   fetchAcquisitions: () => Promise<void>;
+  // Adquisició que s'està completant: mentre n'hi ha una, no se n'envia cap altra.
+  completingId: number | null;
+  completion: CompletionResult | null;
+  // Confirma l'operació externa i completa l'adquisició. Mai llança: retorna si s'ha completat.
+  completeAcquisition: (id: number) => Promise<boolean>;
+  resetCompletion: () => void;
   // Detall superposat, només de consulta.
   detailStatus: "idle" | RequestStatus;
   detailError: string;
@@ -79,7 +108,7 @@ interface ModerationState {
   closeDetail: () => void;
 }
 
-export const useModerationStore = create<ModerationState>((set) => ({
+export const useModerationStore = create<ModerationState>((set, get) => ({
   status: "idle",
   error: "",
   summary: null,
@@ -114,6 +143,61 @@ export const useModerationStore = create<ModerationState>((set) => ({
       if (requestId !== latestAcquisitionsRequest) return;
       set({ acquisitionsStatus: "error", acquisitionsError: dataError(error), acquisitions: [] });
     }
+  },
+  completingId: null,
+  completion: null,
+  completeAcquisition: async (id) => {
+    // Evita el doble enviament: un sol procés de compleció alhora.
+    if (get().completingId !== null) return false;
+    const revision = ++completionRevision;
+    const session = getSessionRevision();
+    const isCurrent = () => revision === completionRevision && session === getSessionRevision();
+    set({ completingId: id, completion: null });
+    // L'adquisició ja no és pendent: surt de la llista i del recompte del panell.
+    const removeFromLists = () =>
+      set((state) => ({
+        acquisitions: state.acquisitions.filter((item) => item.id !== id),
+        summary: withoutAcquisition(state.summary, id),
+      }));
+    try {
+      // Procediment acordat (backend #148): el moderador confirma que l'operació externa s'ha completat.
+      await fintechPost(`/moderation/acquisitions/${id}/complete`, { external_operation_confirmed: true }, { skipSessionRedirect: true });
+      if (!isCurrent()) return false;
+      removeFromLists();
+      set({ completion: { kind: "success", message: ACQUISITION_COMPLETED } });
+      return true;
+    } catch (error: unknown) {
+      // Una resposta antiga no pot modificar dades ni expulsar una sessió nova.
+      if (!isCurrent()) return false;
+      if (error instanceof ApiError && error.status === 401) {
+        set({ completingId: null });
+        window.dispatchEvent(new Event(SESSION_EXPIRED));
+        return false;
+      }
+      if (error instanceof ApiError && error.status === 403) {
+        // El compte ja no és moderador: la pàgina denega l'accés sense missatge.
+        set({ acquisitionsStatus: "error", acquisitionsError: MODERATION_FORBIDDEN });
+        return false;
+      }
+      if (error instanceof ApiError && error.status === 409 && error.message === "Acquisition already completed") {
+        // No es torna a executar res al backend; la llista deixa de mostrar-la.
+        removeFromLists();
+        set({ completion: { kind: "error", message: ACQUISITION_ALREADY_COMPLETED } });
+        return false;
+      }
+      set({ completion: { kind: "error", message: ACQUISITION_FAILED } });
+      // Si ja no està pendent o no existeix, es torna a llegir la llista perquè no hi quedi.
+      if (error instanceof ApiError && (error.status === 404 || error.message === "Acquisition not pending")) {
+        void get().fetchAcquisitions();
+      }
+      return false;
+    } finally {
+      if (revision === completionRevision) set({ completingId: null });
+    }
+  },
+  resetCompletion: () => {
+    completionRevision++;
+    set({ completingId: null, completion: null });
   },
   detailStatus: "idle",
   detailError: "",

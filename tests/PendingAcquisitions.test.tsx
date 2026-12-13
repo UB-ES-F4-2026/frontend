@@ -91,11 +91,11 @@ describe("Adquisiciones pendientes: pantalla i llista", () => {
 
     expect(get).toHaveBeenCalledWith("/moderation/acquisitions", expect.anything());
     expect(within(table()).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      "Oportunidad", "Tipo", "Objetivo", "Financiado",
+      "Oportunidad", "Tipo", "Objetivo", "Financiado", "Acción",
     ]);
     expect(bodyRows().map(cells)).toEqual([
-      ["Piso en Girona", "Inmobiliaria", "300.000 €", "300.000 €"],
-      ["Expansión BioPack", "Empresarial", "150.000 €", "150.000 €"],
+      ["Piso en Girona", "Inmobiliaria", "300.000 €", "300.000 €", "Completar adquisición"],
+      ["Expansión BioPack", "Empresarial", "150.000 €", "150.000 €", "Completar adquisición"],
     ]);
   });
 
@@ -111,7 +111,7 @@ describe("Adquisiciones pendientes: pantalla i llista", () => {
     renderPage();
     await screen.findByText("Piso en Girona");
 
-    expect(cells(bodyRows()[0])).toEqual(["Piso en Girona", "Inmobiliaria", "300.000,50 €", "300.000,50 €"]);
+    expect(cells(bodyRows()[0])).toEqual(["Piso en Girona", "Inmobiliaria", "300.000,50 €", "300.000,50 €", "Completar adquisición"]);
   });
 
   it("«Volver al panel» torna al panell de moderació", async () => {

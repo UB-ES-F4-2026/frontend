@@ -13,6 +13,7 @@ import {
   type CatalogItem,
 } from "../support/pages";
 import { MUTABLE } from "../support/seed";
+import { checkAcquisitionCompletion } from "./complete-acquisition.flow";
 
 // A totes les bessones els falten 500,00 € per assolir l'objectiu.
 const REMAINING = 50_000;
@@ -59,6 +60,7 @@ export const registerFundingCompletionFlow = () => {
       browser,
       baseURL,
     }) => {
+      test.setTimeout(60_000);
       let twin: CatalogItem;
       let secondPage: Page;
       const detailPath = () => `/opportunities/real-estate/${twin.id}`;
@@ -166,11 +168,14 @@ export const registerFundingCompletionFlow = () => {
         await openMyBalance(page);
         await expectWalletBalance(page, 0, REMAINING);
       });
+      await checkAcquisitionCompletion(page, browser, twin!);
     });
 
     test("invierte los últimos 500,00 € de una oportunidad empresarial: «Financiación completada», sin botón de invertir y fuera del catálogo", async ({
       page,
+      browser,
     }) => {
+      test.setTimeout(60_000);
       // Dades fixes de les bessones empresarials: valoració prèvia 900.000 € i objectiu 100.000 €.
       const VALUATION = 90_000_000;
       let twin: CatalogItem;
@@ -230,6 +235,7 @@ export const registerFundingCompletionFlow = () => {
         await openMyBalance(page);
         await expectWalletBalance(page, 0, REMAINING);
       });
+      await checkAcquisitionCompletion(page, browser, twin!);
     });
   });
 };
