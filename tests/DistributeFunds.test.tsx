@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MyOpportunitiesPage from "../src/pages/my-opportunities/MyOpportunitiesPage";
 import { ApiError, fintechGet, fintechPost } from "../src/service/api";
 import { useAuthStore } from "../src/store/useAuthStore";
-import { DISTRIBUTION_ERRORS, useDistributionStore } from "../src/store/useDistributionStore";
+import { DISTRIBUTION_ERRORS, DISTRIBUTION_RETRY_DELAYS_MS, useDistributionStore } from "../src/store/useDistributionStore";
 import {
   useOpportunityStore,
   type PromoterOpportunities,
@@ -337,7 +337,7 @@ describe("Repartir fondos: focus amb teclat", () => {
   });
 
   it("després d'un error en confirmar, el focus torna a «Volver»", async () => {
-    post.mockRejectedValue(new ApiError("Internal Server Error", 500, null));
+    post.mockRejectedValue(new ApiError("Opportunity not found", 404, null));
     const user = renderPage();
     await openDialog(user);
     await continueWith(user, "9300");
@@ -457,7 +457,7 @@ describe("Repartir fondos: resum i confirmació", () => {
 
 describe("Repartir fondos: clau d'idempotència", () => {
   it("un reintent després d'un error fa servir la mateixa clau", async () => {
-    post.mockRejectedValueOnce(new ApiError("Internal Server Error", 500, null)).mockResolvedValueOnce(RESULT);
+    post.mockRejectedValueOnce(conflict("acquisition_not_completed")).mockResolvedValueOnce(RESULT);
     const user = renderPage();
     await openDialog(user);
     await continueWith(user, "9300");
@@ -473,7 +473,7 @@ describe("Repartir fondos: clau d'idempotència", () => {
   });
 
   it("tornar enrere amb el mateix import conserva la clau; un import diferent en genera una altra", async () => {
-    post.mockRejectedValue(new ApiError("Internal Server Error", 500, null));
+    post.mockRejectedValue(conflict("acquisition_not_completed"));
     const user = renderPage();
     await openDialog(user);
 
@@ -587,8 +587,9 @@ describe("Repartir fondos: errors en confirmar", () => {
   it.each([
     ["l'adquisició ja no està completada (409)", conflict("acquisition_not_completed")],
     ["l'oportunitat no és de l'entitat (404)", new ApiError("Opportunity not found", 404, null)],
-    ["falla el servidor (500)", new ApiError("Internal Server Error", 500, null)],
-    ["falla la xarxa", new TypeError("Failed to fetch")],
+    ["no té entitat promotora (403)", new ApiError("A promoting entity is required", 403, null)],
+    // El backend desfà tot el repartiment abans de respondre un 500.
+    ["falla el backend (500)", new ApiError("Internal Server Error", 500, null)],
   ])("si %s, mostra l'error genèric, es pot reintentar i en tancar es torna a llegir la llista", async (_, error) => {
     post.mockRejectedValue(error);
     const user = renderPage();
@@ -600,11 +601,49 @@ describe("Repartir fondos: errors en confirmar", () => {
     expect(await dialog().findByRole("alert")).toHaveTextContent(DISTRIBUTION_ERRORS.failed);
     expect(dialog().getByText("No se ha registrado ningún reparto ni ha cambiado ningún saldo.")).toBeInTheDocument();
     expect(dialog().getByRole("button", { name: "Confirmar reparto" })).toBeEnabled();
+    expect(post).toHaveBeenCalledTimes(1);
     expect(listRequests()).toBe(1);
 
     await user.click(dialog().getByRole("button", { name: "Cerrar diálogo" }));
 
     await waitFor(() => expect(listRequests()).toBe(2));
+  });
+
+  it("en tancar després d'un error, el focus torna a «Repartir fondos» quan la llista torna", async () => {
+    post.mockRejectedValue(new ApiError("Internal Server Error", 500, null));
+    const user = renderPage();
+    await openDialog(user);
+    await continueWith(user, "9300");
+    await user.click(dialog().getByRole("button", { name: "Confirmar reparto" }));
+    await dialog().findByRole("alert");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(listRequests()).toBe(2));
+    const article = await screen.findByRole("article", { name: POBLENOU.title });
+    await waitFor(() => expect(within(article).getByRole("button", { name: "Repartir fondos" })).toHaveFocus());
+  });
+
+  it("si en tornar la llista ja no es pot repartir, el focus va al títol de l'oportunitat", async () => {
+    post.mockRejectedValue(conflict("acquisition_not_completed"));
+    const user = renderPage();
+    await openDialog(user);
+    await continueWith(user, "9300");
+    await user.click(dialog().getByRole("button", { name: "Confirmar reparto" }));
+    await dialog().findByRole("alert");
+    get.mockImplementation(async (url: string) => {
+      if (url === "/me/opportunities") {
+        return { ...LIST, opportunities: [BIOPACK, { ...POBLENOU, can_distribute: false }] };
+      }
+      if (url === "/promotingentity") return [];
+      throw new Error(`Petició inesperada: ${url}`);
+    });
+
+    await user.click(dialog().getByRole("button", { name: "Cerrar diálogo" }));
+
+    const article = await screen.findByRole("article", { name: POBLENOU.title });
+    await waitFor(() => expect(within(article).getByRole("link", { name: POBLENOU.title })).toHaveFocus());
+    expect(within(article).queryByRole("button", { name: "Repartir fondos" })).not.toBeInTheDocument();
   });
 
   it("un import que el backend rebutja (422) es corregeix al camp", async () => {
@@ -617,5 +656,59 @@ describe("Repartir fondos: errors en confirmar", () => {
 
     expect(await dialog().findByRole("heading", { name: "Repartir fondos" })).toBeInTheDocument();
     expect(amountField()).toHaveAccessibleDescription(DISTRIBUTION_ERRORS.invalid_amount);
+  });
+});
+
+// Sense resposta (xarxa o 5xx) el backend pot haver repartit. Només es falsegen els setTimeout dels
+// reintents, i avancen amb el rellotge real perquè Testing Library continuï funcionant.
+describe("Repartir fondos: resposta perduda", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  const skipRetryWaits = () => act(() => vi.advanceTimersByTimeAsync(
+    DISTRIBUTION_RETRY_DELAYS_MS.reduce((total, delay) => total + delay, 0),
+  ));
+
+  it("si es perd la resposta, ho torna a enviar amb la mateixa clau i mostra el repartiment fet", async () => {
+    post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(RESULT);
+    const user = renderPage();
+    await openDialog(user);
+    await continueWith(user, "9300");
+
+    await user.click(dialog().getByRole("button", { name: "Confirmar reparto" }));
+
+    // Mentre espera el reintent, continua enviant i no mostra cap error.
+    expect(dialog().getByRole("button", { name: "Repartiendo…" })).toBeDisabled();
+    expect(dialog().queryByRole("alert")).not.toBeInTheDocument();
+    await skipRetryWaits();
+
+    expect(await dialog().findByRole("heading", { name: "Reparto realizado correctamente." })).toBeInTheDocument();
+    const [first, retry] = sentKeys();
+    expect(retry).toBe(first);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["un error de xarxa", new TypeError("Failed to fetch")],
+    ["un 504", new ApiError("Gateway Timeout", 504, null)],
+  ])("si continua sense resposta (%s), no afirma que no s'hagi repartit i el reintent fa servir la mateixa clau", async (_, error) => {
+    post.mockRejectedValue(error);
+    const user = renderPage();
+    await openDialog(user);
+    await continueWith(user, "9300");
+
+    await user.click(dialog().getByRole("button", { name: "Confirmar reparto" }));
+    await skipRetryWaits();
+
+    expect(await dialog().findByRole("alert")).toHaveTextContent(DISTRIBUTION_ERRORS.failed);
+    expect(dialog().getByText("No hemos podido confirmar si el reparto se ha realizado. Puedes reintentarlo aquí sin riesgo de repetirlo. Si cierras, comprueba tu saldo antes de volver a repartir.")).toBeInTheDocument();
+    expect(dialog().queryByText("No se ha registrado ningún reparto ni ha cambiado ningún saldo.")).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1 + DISTRIBUTION_RETRY_DELAYS_MS.length);
+
+    post.mockResolvedValueOnce(RESULT);
+    await user.click(dialog().getByRole("button", { name: "Confirmar reparto" }));
+
+    expect(await dialog().findByRole("heading", { name: "Reparto realizado correctamente." })).toBeInTheDocument();
+    expect(new Set(sentKeys()).size).toBe(1);
   });
 });

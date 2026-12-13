@@ -117,7 +117,11 @@ export default function DistributeFundsDialog({ opportunity, onClose, onRefresh 
   const availableCents = walletStatus === "success" && balance ? balance.available_cents : null;
   // Errors en confirmar: amb saldo insuficient no es pot tornar a confirmar sense canviar l'import.
   const insufficientAtConfirm = status === "error" && error === "insufficient_balance";
-  const failedAtConfirm = status === "error" && (error === "failed" || error === "key_reused");
+  const failedAtConfirm =
+    status === "error" && (error === "failed" || error === "key_reused" || error === "unconfirmed");
+  // Sense resposta del backend: el repartiment pot haver-se fet. Reintentar-ho aquí, amb la mateixa
+  // clau, no el repeteix; en tancar es perd la clau, i cal comprovar el saldo abans de tornar-hi.
+  const unconfirmedAtConfirm = status === "error" && error === "unconfirmed";
   const confirmError = (insufficientAtConfirm || failedAtConfirm) && details !== "";
 
   // Cada vista comença amb el focus al seu lloc: el camp, «Volver» (també després d'un error) o
@@ -167,7 +171,7 @@ export default function DistributeFundsDialog({ opportunity, onClose, onRefresh 
       return;
     }
     const kind = useDistributionStore.getState().error;
-    if (kind === "failed" || kind === "key_reused") setFailedOnce(true);
+    if (kind === "failed" || kind === "key_reused" || kind === "unconfirmed") setFailedOnce(true);
     if (kind === "invalid_amount") {
       // L'import es corregeix al camp, amb l'error a sota.
       resetDistribution();
@@ -345,9 +349,11 @@ export default function DistributeFundsDialog({ opportunity, onClose, onRefresh 
                 <p className="text-sm text-muted">
                   {insufficientAtConfirm
                     ? "No se ha hecho el reparto y no ha cambiado ningún saldo. Puedes indicar otro importe o ingresar fondos desde «Mi saldo»."
-                    : failedAtConfirm
-                      ? "No se ha registrado ningún reparto ni ha cambiado ningún saldo."
-                      : "El importe se descontará de tu saldo disponible y se abonará a cada inversor de forma proporcional a lo invertido. La parte que te corresponde como inversor volverá a tu saldo."}
+                    : unconfirmedAtConfirm
+                      ? "No hemos podido confirmar si el reparto se ha realizado. Puedes reintentarlo aquí sin riesgo de repetirlo. Si cierras, comprueba tu saldo antes de volver a repartir."
+                      : failedAtConfirm
+                        ? "No se ha registrado ningún reparto ni ha cambiado ningún saldo."
+                        : "El importe se descontará de tu saldo disponible y se abonará a cada inversor de forma proporcional a lo invertido. La parte que te corresponde como inversor volverá a tu saldo."}
                 </p>
               </Modal.Body>
               <Modal.Footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

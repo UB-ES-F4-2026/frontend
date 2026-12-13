@@ -5,7 +5,7 @@ import Icon from "../opportunities/common/OpportunityIcon";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
 import { detailPath, formatShortDate, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { PRIMARY } from "./create/formStyles";
-import { publicationLabel } from "./myOpportunitiesFormat";
+import { distributeButtonId, opportunityTitleId, publicationLabel } from "./myOpportunitiesFormat";
 
 // Una oportunitat de l'entitat: títol (enllaç al detall si és pública), tipus, data, estat,
 // progrés del finançament, nombre d'inversors i data límit (o la de l'adquisició, si s'ha completat).
@@ -21,7 +21,7 @@ interface MyOpportunityCardProps {
 }
 
 export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnnouncement, onDistribute }: MyOpportunityCardProps) {
-  const titleId = `my-opportunity-${opportunity.id}`;
+  const titleId = opportunityTitleId(opportunity.id);
   const acquiredAt = opportunity.acquisition_completed_at;
   return (
     <article
@@ -70,6 +70,7 @@ export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnno
             pot repartir: amb l'adquisició completada. */}
         {opportunity.can_distribute && onDistribute && (
           <Button
+            id={distributeButtonId(opportunity.id)}
             size="sm"
             aria-describedby={titleId}
             className={`${PRIMARY} w-full lg:w-auto`}

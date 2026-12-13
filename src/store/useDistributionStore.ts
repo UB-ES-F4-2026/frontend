@@ -14,16 +14,31 @@ export const DISTRIBUTION_ERRORS = {
 
 // `key_reused`: la clau d'idempotència ja s'ha fet servir amb un altre import. Es mostra l'error
 // genèric i el diàleg en genera una de nova per al reintent.
-export type DistributionError = "invalid_amount" | "insufficient_balance" | "key_reused" | "failed" | "session_expired";
+// `unconfirmed`: no hi ha hagut resposta del backend (xarxa, 502, 503 o 504) ni després dels
+// reintents. No se sap si ha repartit; tornar-ho a provar amb la mateixa clau no ho farà dues vegades.
+// Un 500 sí que és del backend, que desfà tot el repartiment: és `failed`.
+export type DistributionError =
+  | "invalid_amount"
+  | "insufficient_balance"
+  | "key_reused"
+  | "failed"
+  | "unconfirmed"
+  | "session_expired";
 
 const MESSAGES: Record<DistributionError, string> = {
   invalid_amount: DISTRIBUTION_ERRORS.invalid_amount,
   insufficient_balance: DISTRIBUTION_ERRORS.insufficient_balance,
   key_reused: DISTRIBUTION_ERRORS.failed,
   failed: DISTRIBUTION_ERRORS.failed,
+  unconfirmed: DISTRIBUTION_ERRORS.failed,
   // SessionManager ja porta al login: el diàleg no mostra res.
   session_expired: "",
 };
+
+// Esperes abans de cada reintent automàtic quan no se sap si el repartiment s'ha fet.
+export const DISTRIBUTION_RETRY_DELAYS_MS = [1_000, 3_000] as const;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Resultat d'un repartiment (backend: DistributionResultRead), sense dades dels altres inversors.
 export interface DistributionOutcome {
@@ -46,8 +61,12 @@ const conflictCode = (error: ApiError): unknown =>
     ? error.details.code
     : null;
 
+// Respostes del proxy quan el backend no respon: el repartiment pot haver-se confirmat igualment.
+const NO_BACKEND_RESPONSE = new Set([502, 503, 504]);
+
 const toDistributionError = (error: unknown): DistributionError => {
-  if (!(error instanceof ApiError)) return "failed";
+  // Sense resposta del backend, pot haver confirmat el repartiment i haver-se perdut la resposta.
+  if (!(error instanceof ApiError) || NO_BACKEND_RESPONSE.has(error.status)) return "unconfirmed";
   if (error.status === 401) return "session_expired";
   if (error.status === 422) return "invalid_amount";
   if (error.status === 409) {
@@ -55,7 +74,7 @@ const toDistributionError = (error: unknown): DistributionError => {
     if (code === "insufficient_balance") return "insufficient_balance";
     if (code === "idempotency_key_reused") return "key_reused";
   }
-  // 403, 404, el 409 d'una adquisició no completada, 500 o un error de xarxa.
+  // 403, 404, el 409 d'una adquisició no completada o un 500: el backend no ha repartit.
   return "failed";
 };
 
@@ -91,37 +110,49 @@ export const useDistributionStore = create<DistributionState>((set, get) => ({
       return false;
     };
     set({ status: "loading", error: null, details: "" });
-    try {
-      // El client no avisa SessionManager d'un 401: el d'una sessió anterior tancaria la nova.
-      const data = await fintechPost<unknown>(
-        `/opportunities/${opportunityId}/distributions`,
-        { amount_cents: amountCents, idempotency_key: idempotencyKey },
-        { skipSessionRedirect: true },
-      );
-      if (!isCurrent()) return null;
-      const result = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-      // El saldo que retorna el backend ja inclou la part que torna a l'entitat com a inversora.
-      const wallet = useWalletStore.getState();
-      const balance = wallet.applyBalance(result.wallet);
-      // Resposta inesperada: el repartiment s'ha fet, però el saldo s'ha de tornar a llegir.
-      if (!balance) void wallet.fetchBalance();
-      set({ status: "success", error: null, details: "" });
-      return {
-        amount_cents: amountCents,
-        investors_count: isCount(result.investors_count) ? result.investors_count : null,
-        promoter_share_cents: isCount(result.promoter_share_cents) ? result.promoter_share_cents : 0,
-        available_cents: balance?.available_cents ?? null,
-      };
-    } catch (error: unknown) {
-      if (!isCurrent()) return null;
-      const kind = toDistributionError(error);
-      set({ status: "error", error: kind, details: MESSAGES[kind] });
-      // La sessió que ha repartit és l'actual i ha caducat: SessionManager porta al login.
-      if (kind === "session_expired") notifySessionExpired();
-      // El saldo llegit ja no és vigent: es torna a llegir perquè el formulari mostri l'actual.
-      if (kind === "insufficient_balance") void useWalletStore.getState().fetchBalance();
-      return null;
+    let data: unknown;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        // El client no avisa SessionManager d'un 401: el d'una sessió anterior tancaria la nova.
+        data = await fintechPost<unknown>(
+          `/opportunities/${opportunityId}/distributions`,
+          { amount_cents: amountCents, idempotency_key: idempotencyKey },
+          { skipSessionRedirect: true },
+        );
+        break;
+      } catch (error: unknown) {
+        if (!isCurrent()) return null;
+        // Sense resposta no se sap si s'ha repartit: es torna a enviar amb la mateixa clau. El
+        // backend retorna el repartiment que ja havia fet, o el fa ara, però mai dues vegades.
+        const kind = toDistributionError(error);
+        const delay = DISTRIBUTION_RETRY_DELAYS_MS[attempt];
+        if (kind === "unconfirmed" && delay !== undefined) {
+          await wait(delay);
+          if (!isCurrent()) return null;
+          continue;
+        }
+        set({ status: "error", error: kind, details: MESSAGES[kind] });
+        // La sessió que ha repartit és l'actual i ha caducat: SessionManager porta al login.
+        if (kind === "session_expired") notifySessionExpired();
+        // El saldo llegit ja no és vigent: es torna a llegir perquè el formulari mostri l'actual.
+        if (kind === "insufficient_balance") void useWalletStore.getState().fetchBalance();
+        return null;
+      }
     }
+    if (!isCurrent()) return null;
+    const result = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+    // El saldo que retorna el backend ja inclou la part que torna a l'entitat com a inversora.
+    const wallet = useWalletStore.getState();
+    const balance = wallet.applyBalance(result.wallet);
+    // Resposta inesperada: el repartiment s'ha fet, però el saldo s'ha de tornar a llegir.
+    if (!balance) void wallet.fetchBalance();
+    set({ status: "success", error: null, details: "" });
+    return {
+      amount_cents: amountCents,
+      investors_count: isCount(result.investors_count) ? result.investors_count : null,
+      promoter_share_cents: isCount(result.promoter_share_cents) ? result.promoter_share_cents : 0,
+      available_cents: balance?.available_cents ?? null,
+    };
   },
   reset: () => {
     revision++;

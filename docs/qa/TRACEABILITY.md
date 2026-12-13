@@ -681,12 +681,12 @@ funcional s'afegirà en una tasca posterior.
 | c6 · Notificació als inversors | — | Fora d'abast d'aquesta tasca: backend #177 |
 | c7 · Protecció | Pendent | F `useDistributionStore.test.ts` (`403`, `404`, `409` sense adquisició), `DistributeFunds.integration.test.tsx` (`409`: error genèric i la llista es torna a llegir; `401` porta al login) · B `test_session_promoter_and_ownership`, `test_funded_but_not_completed_is_a_conflict` |
 | c8 · Saldo insuficient en confirmar | Pendent | F `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (`409`: missatge, saldo actualitzat i error al camp en tornar) · B `test_balance_must_cover_the_whole_amount_even_if_part_comes_back` |
-| c9 · Error en repartir | Pendent | F `useDistributionStore.test.ts` (`500`, xarxa), `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (`500` i reintent) · B `test_failed_commit_leaves_no_trace_and_the_same_key_can_be_retried` |
-| Tasca · Clau d'idempotència | Pendent | F `distributionAmount.test.ts` (UUID v4, també sense `randomUUID`), `DistributeFunds.test.tsx` (la mateixa en reintentar o tornar amb el mateix import; una de nova amb un altre import, en reobrir o si el backend la rebutja), `DistributeFunds.integration.test.tsx` (el reintent repeteix el cos) · B `test_retry_returns_the_same_distribution_without_moving_funds`, `test_same_key_with_another_amount_is_a_conflict` |
-| Tasca · Focus i teclat | Pendent | F `DistributeFunds.test.tsx` (focus inicial de cada pas, Enter al camp i després d'un error) |
+| c9 · Error en repartir | Pendent | F `useDistributionStore.test.ts` (un 4xx o un 500 no es reintenta; sense resposta, és a dir xarxa, 502, 503 o 504, reintents amb la mateixa clau), `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (resposta perduda i reintent manual, amb l'avís que no se sap si s'ha repartit) · B `test_failed_commit_leaves_no_trace_and_the_same_key_can_be_retried` |
+| Tasca · Clau d'idempotència | Pendent | F `distributionAmount.test.ts` (UUID v4, també sense `randomUUID`), `DistributeFunds.test.tsx` (la mateixa en reintentar o tornar amb el mateix import; una de nova amb un altre import, en reobrir o si el backend la rebutja), `DistributeFunds.integration.test.tsx` (els reintents automàtics i el manual repeteixen el cos) · B `test_retry_returns_the_same_distribution_without_moving_funds`, `test_same_key_with_another_amount_is_a_conflict` |
+| Tasca · Focus i teclat | Pendent | F `DistributeFunds.test.tsx` (focus inicial de cada pas, Enter al camp, després d'un error i en tancar-lo, quan la llista torna) |
 
 El flux funcional ha d'incloure el recorregut amb teclat: en prémer Enter al
 camp, el navegador envia el formulari amb un clic sintètic que react-aria tracta
 com a virtual, i jsdom no reprodueix com el modal recol·loca el focus. També ha
-de cobrir una resposta perduda: el reintent amb la mateixa clau no torna a moure
-el saldo.
+de cobrir una resposta perduda: el reintent automàtic amb la mateixa clau mostra
+el repartiment fet i no torna a moure el saldo.

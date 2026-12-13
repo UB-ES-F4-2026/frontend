@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/app/App";
 import SessionManager from "../src/components/SessionManager";
 import { useAuthStore } from "../src/store/useAuthStore";
-import { DISTRIBUTION_ERRORS, useDistributionStore } from "../src/store/useDistributionStore";
+import { DISTRIBUTION_ERRORS, DISTRIBUTION_RETRY_DELAYS_MS, useDistributionStore } from "../src/store/useDistributionStore";
 import { useOpportunityStore, type PromoterOpportunity } from "../src/store/useOpportunityStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
@@ -85,7 +85,18 @@ beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+// Els reintents sense resposta esperen: només es falsegen els setTimeout, i avancen amb el rellotge
+// real perquè Testing Library continuï funcionant.
+const fakeRetryWaits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+const skipRetryWaits = () => act(() => vi.advanceTimersByTimeAsync(
+  DISTRIBUTION_RETRY_DELAYS_MS.reduce((total, delay) => total + delay, 0),
+));
+const lost: Handler = () => Promise.reject(new TypeError("Failed to fetch"));
 
 const renderApp = () => {
   render(<MemoryRouter initialEntries={["/my-opportunities"]}><SessionManager /><App /></MemoryRouter>);
@@ -162,26 +173,54 @@ describe("Repartir fons: POST /api/opportunities/{id}/distributions amb la sessi
     expect(count(DISTRIBUTE)).toBe(0);
   });
 
-  it("després d'un error del servidor, «Confirmar reparto» ho torna a provar amb la mateixa clau", async () => {
+  it("si es perd la resposta, ho torna a enviar amb la mateixa clau i mostra el repartiment ja fet", async () => {
+    fakeRetryWaits();
     serve({
       ...COMMON,
       [LIST]: reply(listWith(POBLENOU)),
-      [DISTRIBUTE]: inOrder(reply({ detail: "Internal Server Error" }, 500), reply(RESULT, 201)),
+      // El backend ha repartit però la resposta no arriba; el reintent retorna el mateix 201.
+      [DISTRIBUTE]: inOrder(lost, reply(RESULT, 201)),
       [WALLET]: reply(wallet(2_500_000)),
     });
     const user = renderApp();
 
     await openSummary(user);
     await user.click(confirmButton());
+    expect(confirmButton()).toHaveTextContent("Repartiendo…");
+    await skipRetryWaits();
+
+    expect(await dialog().findByRole("heading", { name: "Reparto realizado correctamente." })).toBeInTheDocument();
+    expect(dialog().getByRole("status")).toHaveTextContent("Tu saldo disponible ahora es de 16.165,00 €");
+    const [first, retry] = sentBodies();
+    expect(retry).toEqual(first);
+    expect(count(DISTRIBUTE)).toBe(2);
+  });
+
+  it("si continua sense resposta, no afirma que no s'hagi repartit i «Confirmar reparto» repeteix la mateixa petició", async () => {
+    fakeRetryWaits();
+    const badGateway = reply({ detail: "Bad Gateway" }, 502);
+    serve({
+      ...COMMON,
+      [LIST]: reply(listWith(POBLENOU)),
+      [DISTRIBUTE]: inOrder(lost, badGateway, lost, reply(RESULT, 201)),
+      [WALLET]: reply(wallet(2_500_000)),
+    });
+    const user = renderApp();
+
+    await openSummary(user);
+    await user.click(confirmButton());
+    await skipRetryWaits();
 
     expect(await dialog().findByRole("alert")).toHaveTextContent(DISTRIBUTION_ERRORS.failed);
-    expect(dialog().getByText("No se ha registrado ningún reparto ni ha cambiado ningún saldo.")).toBeInTheDocument();
+    expect(dialog().getByText("No hemos podido confirmar si el reparto se ha realizado. Puedes reintentarlo aquí sin riesgo de repetirlo. Si cierras, comprueba tu saldo antes de volver a repartir.")).toBeInTheDocument();
+    expect(dialog().queryByText("No se ha registrado ningún reparto ni ha cambiado ningún saldo.")).not.toBeInTheDocument();
+    expect(count(DISTRIBUTE)).toBe(1 + DISTRIBUTION_RETRY_DELAYS_MS.length);
 
     await user.click(confirmButton());
 
     expect(await dialog().findByRole("heading", { name: "Reparto realizado correctamente." })).toBeInTheDocument();
-    const [first, retry] = sentBodies();
-    expect(retry).toEqual(first);
+    const [first, ...retries] = sentBodies();
+    expect(retries).toEqual(Array(retries.length).fill(first));
   });
 
   it("si en confirmar el saldo ja no és suficient (409), no reparteix i el camp ho indica amb el saldo actual", async () => {
