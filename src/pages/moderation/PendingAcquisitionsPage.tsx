@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
-import { Button, buttonVariants, Spinner } from "@heroui/react";
+import { Alert, Button, buttonVariants, Spinner } from "@heroui/react";
 import { formatEuroCents } from "../../service/money";
-import { MODERATION_FORBIDDEN, useModerationStore } from "../../store/useModerationStore";
+import { MODERATION_FORBIDDEN, useModerationStore, type PendingAcquisition } from "../../store/useModerationStore";
 import Icon from "../opportunities/common/OpportunityIcon";
 import { TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { MODERATION_HOME } from "./moderationSections";
 import OpportunityDetailModal from "./OpportunityDetailModal";
+import CompleteAcquisitionDialog from "./CompleteAcquisitionDialog";
+
+const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
 // Imports de la llista com al mockup («300.000 €»): els cèntims només es mostren si n'hi ha.
 const wholeEuros = new Intl.NumberFormat("es-ES", {
@@ -26,12 +29,17 @@ export default function PendingAcquisitionsPage() {
   const error = useModerationStore((state) => state.acquisitionsError);
   const acquisitions = useModerationStore((state) => state.acquisitions);
   const fetchAcquisitions = useModerationStore((state) => state.fetchAcquisitions);
+  const completingId = useModerationStore((state) => state.completingId);
+  const completion = useModerationStore((state) => state.completion);
+  const resetCompletion = useModerationStore((state) => state.resetCompletion);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [completing, setCompleting] = useState<PendingAcquisition | null>(null);
 
-  // Cada visita torna a consultar el backend: la llista canvia en completar-se adquisicions.
+  // Cada visita torna a consultar el backend i comença sense el resultat d'una compleció anterior.
   useEffect(() => {
+    resetCompletion();
     void fetchAcquisitions();
-  }, [fetchAcquisitions]);
+  }, [fetchAcquisitions, resetCompletion]);
 
   // El backend no reconeix el compte com a moderador: es denega sense cap missatge.
   if (status === "error" && error === MODERATION_FORBIDDEN) return <Navigate to="/" replace />;
@@ -48,6 +56,18 @@ export default function PendingAcquisitionsPage() {
           Volver al panel
         </Link>
       </div>
+
+      {/* Resultat de l'última compleció; la llista continua disponible a sota. */}
+      {completion && (
+        <div role={completion.kind === "success" ? "status" : "alert"} className="mt-8">
+          <Alert status={completion.kind === "success" ? "success" : "danger"}>
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{completion.message}</Alert.Description>
+            </Alert.Content>
+          </Alert>
+        </div>
+      )}
 
       <div className="mt-8">
         {(status === "idle" || status === "loading") && (
@@ -77,14 +97,15 @@ export default function PendingAcquisitionsPage() {
         {status === "success" && acquisitions.length > 0 && (
           // En pantalles estretes la taula es desplaça dins de la seva targeta, no la pàgina.
           <div className="overflow-x-auto rounded-2xl border border-border bg-background p-3">
-            <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-left">
+            <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left">
               <caption className="sr-only">Adquisiciones pendientes</caption>
               <thead>
                 <tr className="bg-warning/25 text-foreground">
                   <th scope="col" className={`${CELL} rounded-l-xl font-semibold`}>Oportunidad</th>
                   <th scope="col" className={`${CELL} font-semibold`}>Tipo</th>
                   <th scope="col" className={`${CELL} font-semibold`}>Objetivo</th>
-                  <th scope="col" className={`${CELL} rounded-r-xl font-semibold`}>Financiado</th>
+                  <th scope="col" className={`${CELL} font-semibold`}>Financiado</th>
+                  <th scope="col" className={`${CELL} rounded-r-xl font-semibold`}>Acción</th>
                 </tr>
               </thead>
               <tbody>
@@ -103,6 +124,16 @@ export default function PendingAcquisitionsPage() {
                     <td className={`${CELL} text-foreground`}>{TYPE_LABELS[acquisition.type]}</td>
                     <td className={`${CELL} tabular-nums text-foreground`}>{formatAmount(acquisition.target_amount_cents)}</td>
                     <td className={`${CELL} tabular-nums text-foreground`}>{formatAmount(acquisition.committed_cents)}</td>
+                    <td className={CELL}>
+                      {/* Mentre se'n completa una, no se'n pot iniciar cap altra (sense dobles enviaments). */}
+                      <Button
+                        className={`${PRIMARY} whitespace-nowrap`}
+                        isDisabled={completingId !== null}
+                        onPress={() => setCompleting(acquisition)}
+                      >
+                        Completar adquisición
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -112,6 +143,7 @@ export default function PendingAcquisitionsPage() {
       </div>
 
       {openId !== null && <OpportunityDetailModal opportunityId={openId} onClose={() => setOpenId(null)} />}
+      {completing && <CompleteAcquisitionDialog acquisition={completing} onClose={() => setCompleting(null)} />}
     </div>
   );
 }

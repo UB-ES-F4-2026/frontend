@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fintechGet } from "../src/service/api";
-import { MODERATION_DATA_ERROR, MODERATION_ERROR, MODERATION_FORBIDDEN, useModerationStore } from "../src/store/useModerationStore";
+import { ApiError, fintechGet, fintechPost } from "../src/service/api";
+import {
+  ACQUISITION_ALREADY_COMPLETED,
+  ACQUISITION_COMPLETED,
+  ACQUISITION_FAILED,
+  MODERATION_DATA_ERROR,
+  MODERATION_ERROR,
+  MODERATION_FORBIDDEN,
+  useModerationStore,
+} from "../src/store/useModerationStore";
 
 vi.mock("../src/service/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/service/api")>(),
   fintechGet: vi.fn(),
+  fintechPost: vi.fn(),
 }));
 
 const get = vi.mocked(fintechGet);
@@ -111,5 +120,51 @@ describe("useModerationStore: adquisicions pendents (US07.2)", () => {
     await pending;
 
     expect(useModerationStore.getState()).toMatchObject({ detailStatus: "idle", detail: null });
+  });
+});
+
+describe("useModerationStore: completar una adquisició (US07.2)", () => {
+  const list = [
+    { id: 7, title: "Piso", type: "real_estate" as const, target_amount_cents: 100, committed_cents: 100 },
+    { id: 44, title: "BioPack", type: "equity" as const, target_amount_cents: 100, committed_cents: 100 },
+  ];
+
+  it("envia la confirmació de l'operació externa i treu l'adquisició de la llista", async () => {
+    vi.mocked(fintechPost).mockResolvedValue({});
+    useModerationStore.setState({ acquisitions: list });
+
+    expect(await useModerationStore.getState().completeAcquisition(7)).toBe(true);
+
+    expect(fintechPost).toHaveBeenCalledWith("/moderation/acquisitions/7/complete", { external_operation_confirmed: true });
+    expect(useModerationStore.getState()).toMatchObject({
+      acquisitions: [list[1]],
+      completingId: null,
+      completion: { kind: "success", message: ACQUISITION_COMPLETED },
+    });
+  });
+
+  it.each([
+    [new ApiError("Acquisition already completed", 409, null), ACQUISITION_ALREADY_COMPLETED, [list[1]]],
+    [new ApiError("Inconsistent acquisition commitments", 409, null), ACQUISITION_FAILED, list],
+    [new ApiError("Internal Server Error", 500, null), ACQUISITION_FAILED, list],
+  ])("tradueix l'error %s", async (error, message, remaining) => {
+    vi.mocked(fintechPost).mockRejectedValue(error);
+    useModerationStore.setState({ acquisitions: list });
+
+    expect(await useModerationStore.getState().completeAcquisition(7)).toBe(false);
+
+    expect(useModerationStore.getState()).toMatchObject({
+      acquisitions: remaining,
+      completingId: null,
+      completion: { kind: "error", message },
+    });
+  });
+
+  it("amb la sessió caducada no mostra cap resultat", async () => {
+    vi.mocked(fintechPost).mockRejectedValue(new ApiError("Not authenticated", 401, null));
+
+    await useModerationStore.getState().completeAcquisition(7);
+
+    expect(useModerationStore.getState().completion).toBeNull();
   });
 });
