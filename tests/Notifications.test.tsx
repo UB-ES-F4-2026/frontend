@@ -23,9 +23,14 @@ const other = { ...investor, id: 2, email: "otra@example.com" };
 // Les tres notificacions del seed dels E2E: dues sense llegir i una de llegida, de la més recent a
 // la més antiga (backend: NotificationRead).
 const item = (overrides: Record<string, unknown> = {}) => ({
-  id: 31, opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
-  preview: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.",
+  id: 31, type: "announcement", opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
+  preview: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.", amount_cents: null,
   published_at: "2026-12-07T18:42:10.123456Z", is_read: false, ...overrides,
+});
+// Un repartiment rebut (US08.1): el backend només envia l'oportunitat i la part de l'usuari.
+const distribution = (overrides: Record<string, unknown> = {}) => item({
+  id: 41, type: "distribution", opportunity_id: 34, opportunity_title: "Residencial Poblenou – 8 viviendas",
+  title: null, preview: null, amount_cents: 1550, published_at: "2026-12-08T16:00:00Z", ...overrides,
 });
 const ITEMS = [
   item(),
@@ -43,10 +48,15 @@ const list = (notifications = ITEMS) => ({
   notifications,
 });
 const DETAIL = {
-  id: 31, opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
+  id: 31, type: "announcement", opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
   message: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.\n\nEsta semana se ha montado el andamio.",
-  published_at: "2026-12-07T18:42:10.123456Z", is_read: true,
+  amount_cents: null, published_at: "2026-12-07T18:42:10.123456Z", is_read: true,
 };
+const DISTRIBUTION_DETAIL = {
+  id: 41, type: "distribution", opportunity_id: 34, opportunity_title: "Residencial Poblenou – 8 viviendas",
+  title: null, message: null, amount_cents: 1550, published_at: "2026-12-08T16:00:00Z", is_read: true,
+};
+const RECEIVED = "Has recibido 15,50 €. El importe ya forma parte de tu saldo disponible.";
 
 // Respostes de cada ruta en ordre: un Error es llança, una promesa es queda pendent.
 let responses: Record<string, unknown[]>;
@@ -210,6 +220,80 @@ describe("Notificaciones: llegir una notificació (US05.3 c9 i c10)", () => {
 
     expect(await screen.findByRole("article", { name: "Avance de las obras" })).toBeInTheDocument();
     expect(requested()).toEqual(["/me/notifications/31", "/me/notifications", "/me/notifications/31"]);
+  });
+});
+
+describe("Notificaciones: repartiments rebuts (US08.1)", () => {
+  // Dos repartiments de la mateixa oportunitat entre les novetats, en l'ordre del backend.
+  const MIXED = [
+    distribution(), ITEMS[0], ITEMS[1],
+    distribution({ id: 40, amount_cents: 123456, published_at: "2026-12-06T08:00:00Z", is_read: true }), ITEMS[2],
+  ];
+  const HREFS = ["/notifications/41", "/notifications/31", "/notifications/30", "/notifications/40", "/notifications/29"];
+
+  it("mostra cada repartiment entre les novetats amb l'oportunitat, la data i l'import rebut", async () => {
+    respond("/me/notifications", list(MIXED));
+    renderNotifications();
+    const links = rows(await notificationList());
+
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(HREFS);
+    expect(within(links[0]).getByText("Residencial Poblenou – 8 viviendas")).toBeInTheDocument();
+    expect(within(links[0]).getByText("Reparto recibido")).toBeInTheDocument();
+    expect(links[0]).toHaveTextContent(RECEIVED);
+    expect(within(links[0]).getByText("15,50 €").tagName).toBe("STRONG");
+    const date = within(links[0]).getByText("8 dic 2026");
+    expect(date.tagName).toBe("TIME");
+    expect(date).toHaveAttribute("datetime", "2026-12-08T16:00:00Z");
+    expect(links[0]).not.toHaveTextContent("null");
+    // Els milers es separen també en un import de quatre xifres.
+    expect(links[3]).toHaveTextContent("Has recibido 1.234,56 €.");
+    // Les novetats es continuen mostrant com abans.
+    expect(links[1]).toHaveTextContent("Avance de las obras");
+    expect(links[1]).toHaveTextContent("Las obras de rehabilitación han comenzado.");
+    expect(links[1]).not.toHaveTextContent("Has recibido");
+    expect(requested()).toEqual(["/me/notifications"]);
+  });
+
+  it("un repartiment sense llegir surt en negreta i ho diu als lectors de pantalla; un de llegit, no", async () => {
+    respond("/me/notifications", list(MIXED));
+    renderNotifications();
+    const links = rows(await notificationList());
+
+    expect(within(links[0]).getByText("Reparto recibido")).toHaveClass("font-bold");
+    expect(within(links[0]).getByText("Sin leer.")).toHaveClass("sr-only");
+    expect(within(links[3]).getByText("Reparto recibido")).not.toHaveClass("font-bold");
+    expect(within(links[3]).queryByText("Sin leer.")).not.toBeInTheDocument();
+  });
+
+  it("en obrir-lo mostra l'oportunitat i l'import rebut i, en tornar, ja surt llegit al seu lloc", async () => {
+    const refresh = deferred();
+    respond("/me/notifications", list(MIXED), refresh.promise);
+    respond("/me/notifications/41", DISTRIBUTION_DETAIL);
+    const { user } = renderNotifications();
+
+    await user.click(rows(await notificationList())[0]);
+
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/notifications\/41$/);
+    const article = await screen.findByRole("article", { name: "Reparto recibido" });
+    expect(within(article).getByText("Residencial Poblenou – 8 viviendas")).toBeInTheDocument();
+    expect(within(article).getByText("8 dic 2026")).toBeInTheDocument();
+    expect(article).toHaveTextContent(RECEIVED);
+    expect(within(article).getByText("15,50 €").tagName).toBe("STRONG");
+    expect(article).not.toHaveTextContent("null");
+    expect(requested()).toEqual(["/me/notifications", "/me/notifications/41"]);
+
+    await user.click(screen.getByRole("link", { name: "Volver a notificaciones" }));
+
+    // Mentre es torna a demanar la llista, ja es veu llegit i al mateix lloc.
+    const links = rows(await notificationList());
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(HREFS);
+    expect(within(links[0]).getByText("Reparto recibido")).not.toHaveClass("font-bold");
+    expect(within(links[0]).queryByText("Sin leer.")).not.toBeInTheDocument();
+    expect(screen.getByText("Avance de las obras")).toHaveClass("font-bold");
+    expect(requested()).toEqual(["/me/notifications", "/me/notifications/41", "/me/notifications"]);
+
+    await refresh.resolve(list([distribution({ is_read: true }), ...MIXED.slice(1)]));
+    expect(within(rows(await notificationList())[0]).getByText("Reparto recibido")).not.toHaveClass("font-bold");
   });
 });
 

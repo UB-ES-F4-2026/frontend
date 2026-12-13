@@ -5,8 +5,8 @@ import { useNotificationStore } from "../../store/useNotificationStore";
 import Icon from "../opportunities/common/OpportunityIcon";
 import NotificationListItem from "./NotificationListItem";
 
-// Llista de «Notificaciones»: totes les novetats en una sola llista, de la més recent a la més
-// antiga. Les llegides s'hi queden, al lloc que els toca per data.
+// Llista de «Notificaciones»: les novetats i els repartiments rebuts en una sola llista, de la més
+// recent a la més antiga. Les llegides s'hi queden, al lloc que els toca per data.
 export default function NotificationList() {
   const accountId = useAuthStore((state) => state.active_account?.id);
   const status = useNotificationStore((state) => state.status);

@@ -39,11 +39,16 @@ const ME = {
   created_at: "2026-10-27T10:00:00Z", is_promoter: false, is_moderator: false, entity: null,
   has_pending_moderation: false,
 };
-// Formes reals de NotificationsRead i NotificationDetailRead (backend: app/schemas/notification.py).
+// Formes reals de NotificationsRead i NotificationDetailRead (backend: app/schemas/notification.py):
+// cada notificació porta els camps de novetat i de repartiment, amb null els que no són del seu tipus.
 const item = (overrides: Record<string, unknown> = {}) => ({
-  id: 31, opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
-  preview: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.",
+  id: 31, type: "announcement", opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
+  preview: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.", amount_cents: null,
   published_at: "2026-12-07T18:42:10.123456Z", is_read: false, ...overrides,
+});
+const distribution = (overrides: Record<string, unknown> = {}) => item({
+  id: 41, type: "distribution", opportunity_id: 34, opportunity_title: "Residencial Poblenou – 8 viviendas",
+  title: null, preview: null, amount_cents: 1550, published_at: "2026-12-08T16:00:00Z", ...overrides,
 });
 const ITEMS = [
   item(),
@@ -61,9 +66,13 @@ const list = (notifications = ITEMS) => ({
   notifications,
 });
 const DETAIL = {
-  id: 31, opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
-  message: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.",
+  id: 31, type: "announcement", opportunity_id: 7, opportunity_title: "Piso en Girona", title: "Avance de las obras",
+  message: "Las obras de rehabilitación han comenzado. Os informaremos de los próximos avances.", amount_cents: null,
   published_at: "2026-12-07T18:42:10.123456Z", is_read: true,
+};
+const DISTRIBUTION_DETAIL = {
+  id: 41, type: "distribution", opportunity_id: 34, opportunity_title: "Residencial Poblenou – 8 viviendas",
+  title: null, message: null, amount_cents: 1550, published_at: "2026-12-08T16:00:00Z", is_read: true,
 };
 const NO_SESSION = reply({ detail: "Invalid or missing session" }, 401);
 
@@ -148,6 +157,43 @@ describe("Notificaciones: GET /api/me/notifications amb el client HTTP real", ()
     expect(requests()).toEqual([
       "GET /api/auth/me", "GET /api/me/notifications", "GET /api/me/notifications/31",
       "GET /api/me/notifications", "GET /api/me/notifications/31",
+    ]);
+  });
+
+  it("un repartiment rebut surt amb les novetats; obrir-lo el llegeix al backend i mostra l'oportunitat i l'import (US08.1)", async () => {
+    const read = distribution({ is_read: true });
+    serve({
+      "GET /api/auth/me": reply(ME),
+      "GET /api/me/notifications": inOrder(reply(list([distribution(), ...ITEMS])), reply(list([read, ...ITEMS]))),
+      "GET /api/me/notifications/41": reply(DISTRIBUTION_DETAIL),
+    });
+    const { user } = renderApp();
+
+    const links = within(await notificationList()).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/notifications/41", "/notifications/31", "/notifications/30", "/notifications/29",
+    ]);
+    expect(links[0]).toHaveTextContent("Residencial Poblenou – 8 viviendas");
+    expect(links[0]).toHaveTextContent("8 dic 2026");
+    expect(links[0]).toHaveTextContent("Reparto recibido");
+    expect(links[0]).toHaveTextContent("Has recibido 15,50 €. El importe ya forma parte de tu saldo disponible.");
+    expect(links[1]).toHaveTextContent("Avance de las obras");
+    expect(within(links[0]).getByText("Reparto recibido")).toHaveClass("font-bold");
+
+    await user.click(links[0]);
+
+    const article = await screen.findByRole("article", { name: "Reparto recibido" });
+    expect(article).toHaveTextContent("Residencial Poblenou – 8 viviendas");
+    expect(article).toHaveTextContent("Has recibido 15,50 €. El importe ya forma parte de tu saldo disponible.");
+    expect(tabBar().getByRole("link", { name: "Notificaciones" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(screen.getByRole("link", { name: "Volver a notificaciones" }));
+    const updated = within(await notificationList()).getAllByRole("link");
+    expect(within(updated[0]).getByText("Reparto recibido")).not.toHaveClass("font-bold");
+    expect(within(updated[0]).queryByText("Sin leer.")).not.toBeInTheDocument();
+    expect(screen.getByText("Avance de las obras")).toHaveClass("font-bold");
+    expect(requests()).toEqual([
+      "GET /api/auth/me", "GET /api/me/notifications", "GET /api/me/notifications/41", "GET /api/me/notifications",
     ]);
   });
 
