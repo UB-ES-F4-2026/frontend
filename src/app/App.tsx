@@ -20,6 +20,10 @@ import EditOpportunityPage from "../pages/my-opportunities/edit/EditOpportunityP
 import MySpaceLayout from "../pages/my-space/MySpaceLayout";
 import MyDataPage from "../pages/my-data/MyDataPage";
 import SavedOpportunitiesPage from "../pages/saved-opportunities/SavedOpportunitiesPage";
+import ModerationPanelPage from "../pages/moderation/ModerationPanelPage";
+import ModerationSectionPage from "../pages/moderation/ModerationSectionPage";
+import PendingAcquisitionsPage from "../pages/moderation/PendingAcquisitionsPage";
+
 import NotificationsPage from "../pages/notifications/NotificationsPage";
 import NotificationList from "../pages/notifications/NotificationList";
 import NotificationDetail from "../pages/notifications/NotificationDetail";
@@ -67,6 +71,18 @@ export default function App() {
           <Route
             path="/my-opportunities/new/equity"
             element={<RequireAuth promoter><CreateOpportunityPage key="equity" type="equity" /></RequireAuth>}
+          />
+          {/* Panell de moderació (US07.0): fora de la barra de «Mi espacio», només per a moderadors. */}
+          <Route path="/moderation" element={<RequireAuth moderator><ModerationPanelPage /></RequireAuth>} />
+          <Route
+            path="/moderation/reviews"
+            element={<RequireAuth moderator><ModerationSectionPage key="reviews" activity="pending_review" /></RequireAuth>}
+          />
+          {/* US07.2: l'accés directe d'un compte sense permisos es denega sense cap missatge. */}
+          <Route path="/moderation/acquisitions" element={<RequireAuth moderator quiet><PendingAcquisitionsPage /></RequireAuth>} />
+          <Route
+            path="/moderation/failed-campaigns"
+            element={<RequireAuth moderator><ModerationSectionPage key="failed" activity="failed_campaign" /></RequireAuth>}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

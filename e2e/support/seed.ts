@@ -1,14 +1,17 @@
 // Dades que crea `backend/seed_e2e_testing_data.py` i que els fluxos donen per fetes.
 //
 // Regles (les mateixes que documenta el seed):
-// - Els comptes sembrats són de NOMÉS LECTURA: cap flux hi escriu. Un flux que modifica
-//   dades registra el seu propi usuari (`createAccount`).
+// - Les carteres de referència (`inversora.e2e` i `promotora.e2e`) són de NOMÉS LECTURA.
+//   Un flux que aporta saldo registra el seu propi usuari (`createAccount`).
+// - La moderadora només completa les bessones mutables del mateix test que les finança.
+//   Això consumeix també la reserva de `capital.e2e` d'aquella bessona; cap test n'afirma el saldo global.
 // - La cartera de `promotora.e2e` no rep compromisos de cap flux: els seus imports són fixos.
 // - Les oportunitats de `MUTABLE` són les úniques on es compromet saldo, i cadascuna és d'un
 //   sol flux. Les bessones es trien en temps d'execució perquè un reintent en trobi una de lliure.
 import { E2E_PASSWORD } from "./accounts";
 
 export const SEEDED_INVESTOR = { email: "inversora.e2e@fintech.com", password: E2E_PASSWORD };
+export const SEEDED_MODERATOR = { email: "moderadora.e2e@fintech.com", password: E2E_PASSWORD };
 export const SEEDED_PROMOTER = {
   email: "promotora.e2e@fintech.com",
   password: E2E_PASSWORD,

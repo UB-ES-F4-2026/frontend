@@ -147,3 +147,15 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
     },
   );
 });
+
+describe("Header: el panell de moderació no és a la barra principal (US07.0)", () => {
+  it("un moderador no hi veu «Panel de moderación»: l'accés és només a «Mi espacio»", () => {
+    renderHeader();
+    act(() => useAuthStore.setState({
+      active_account: { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true },
+    }));
+
+    expect(navigation().queryByRole("link", { name: /Panel de moderación/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Panel de moderación/)).not.toBeInTheDocument();
+  });
+});

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { buttonVariants } from "@heroui/react";
 import { useAuthStore } from "../../store/useAuthStore";
+import { useModerationStore } from "../../store/useModerationStore";
+import { MODERATION_HOME } from "../moderation/moderationSections";
 import { mySpaceSectionsFor } from "./mySpaceSections";
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -14,6 +17,9 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
 // Cada secció es pinta a sota amb el seu contingut i els seus permisos de sempre.
 export default function MySpaceLayout() {
   const isPromoter = useAuthStore((state) => state.active_account?.is_promoter === true);
+  const isModerator = useAuthStore((state) => state.active_account?.is_moderator === true);
+  const hasPendingModeration = useModerationStore((state) => state.hasPending);
+  const fetchPendingIndicator = useModerationStore((state) => state.fetchPendingIndicator);
   const { pathname } = useLocation();
   const tabsRef = useRef<HTMLUListElement>(null);
 
@@ -25,11 +31,34 @@ export default function MySpaceLayout() {
     if (list && active) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
   }, [pathname]);
 
+  // L'indicador del botó «Panel de moderación» només es consulta per als moderadors.
+  useEffect(() => {
+    if (isModerator) void fetchPendingIndicator();
+  }, [isModerator, fetchPendingIndicator]);
+
   return (
     <>
       <div className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Mi espacio</h1>
-        <p className="mt-2 text-muted">Consulta y gestiona tu información y actividad en la plataforma.</p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Mi espacio</h1>
+            <p className="mt-2 text-muted">Consulta y gestiona tu información y actividad en la plataforma.</p>
+          </div>
+          {/* Accés al panell (US07.0): només a «Mi espacio» i només per als moderadors. */}
+          {isModerator && (
+            <Link
+              to={MODERATION_HOME}
+              // L'indicador és visual: el nom accessible diu també que hi ha activitats pendents.
+              aria-label={hasPendingModeration ? "Panel de moderación (hay actividades pendientes)" : undefined}
+              className={`${buttonVariants({ variant: "outline" })} w-fit shrink-0`}
+            >
+              {hasPendingModeration && (
+                <span data-testid="moderation-indicator" aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-warning" />
+              )}
+              Panel de moderación
+            </Link>
+          )}
+        </div>
 
         {/* En mòbil la barra arriba a la vora de la pantalla: la pestanya tallada indica que n'hi ha més. */}
         <nav aria-label="Secciones de Mi espacio" className="-mx-4 mt-6 border-b border-border sm:mx-0 sm:mt-8">
