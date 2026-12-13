@@ -308,6 +308,10 @@ export interface PromoterOpportunity {
   // Si l'entitat encara la pot editar (US06.2): pendent de revisió o en finançament i sense
   // aportacions vigents d'altres comptes. Les aportacions de la mateixa entitat no ho impedeixen.
   can_manage: boolean;
+  // Data en què un moderador va confirmar l'adquisició (US07.2); null fins aleshores.
+  acquisition_completed_at: string | null;
+  // Si l'entitat hi pot repartir fons (US08.1): amb l'adquisició completada.
+  can_distribute: boolean;
 }
 
 export interface PromoterOpportunitiesSummary {

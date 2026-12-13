@@ -8,14 +8,16 @@ interface OpportunityProgressProps {
   status: FundingStatus;
   committedCents: number;
   targetCents: number;
+  // Text de l'estat, si la pantalla en sap més que l'estat de finançament.
+  statusLabel?: string;
 }
 
 // Estat actual i progrés del finançament: «45.100,00 € de 72.000,00 € · 62,6 %».
-export default function OpportunityProgress({ status, committedCents, targetCents }: OpportunityProgressProps) {
+export default function OpportunityProgress({ status, committedCents, targetCents, statusLabel }: OpportunityProgressProps) {
   const ratio = fundingRatio(committedCents, targetCents);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <FundingStatusChip status={status} />
+      <FundingStatusChip status={status} label={statusLabel} />
       <div
         role="progressbar"
         aria-label="Financiación"

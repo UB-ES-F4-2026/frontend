@@ -9,6 +9,7 @@ import { useOpportunityStore, type PromoterOpportunity } from "../../store/useOp
 import { useWalletStore } from "../../store/useWalletStore";
 import CancelOpportunityDialog from "./CancelOpportunityDialog";
 import { readCreatedOpportunity, readEditedOpportunity } from "./createdOpportunity";
+import DistributeFundsDialog from "./DistributeFundsDialog";
 import MyOpportunitiesSummary from "./MyOpportunitiesSummary";
 import MyOpportunityCard from "./MyOpportunityCard";
 import OpportunityTypeDialog from "./OpportunityTypeDialog";
@@ -18,7 +19,7 @@ const PRIMARY = "bg-warning text-warning-foreground hover:bg-warning/90";
 
 // «Mis oportunidades» (US05.2): resum i llista de les oportunitats de l'entitat promotora, també
 // les finançades, vençudes, tancades i pendents de revisió. La creació (US06.1), l'edició i la
-// cancel·lació (US06.2) comencen aquí.
+// cancel·lació (US06.2) i el repartiment de fons (US08.1) comencen aquí.
 export default function MyOpportunitiesPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,6 +30,8 @@ export default function MyOpportunitiesPage() {
   const [publishingIn, setPublishingIn] = useState<PromoterOpportunity | null>(null);
   const [announcementPublished, setAnnouncementPublished] = useState(false);
   const announcementRef = useRef<HTMLDivElement>(null);
+  // Oportunitat del diàleg «Repartir fondos» obert (US08.1).
+  const [distributingIn, setDistributingIn] = useState<PromoterOpportunity | null>(null);
 
   // Diàleg de cancel·lació: l'oportunitat es conserva en tancar-lo, per a l'animació de sortida.
   const [toCancel, setToCancel] = useState<PromoterOpportunity | null>(null);
@@ -222,6 +225,7 @@ export default function MyOpportunitiesPage() {
                       <MyOpportunityCard
                         opportunity={opportunity}
                         onCancel={openCancel}
+                        onDistribute={setDistributingIn}
                         onPublishAnnouncement={(selected) => {
                           setAnnouncementPublished(false);
                           setPublishingIn(selected);
@@ -248,6 +252,14 @@ export default function MyOpportunitiesPage() {
             setEdited(false);
             setCancelledCount(0);
           }}
+        />
+      )}
+
+      {distributingIn && (
+        <DistributeFundsDialog
+          opportunity={distributingIn}
+          onClose={() => setDistributingIn(null)}
+          onRefresh={() => accountId !== undefined && void fetchMyOpportunities(accountId)}
         />
       )}
 
