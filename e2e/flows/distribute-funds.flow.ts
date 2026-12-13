@@ -4,6 +4,7 @@ import { loginThroughUi, logoutThroughUi } from "../support/accounts";
 import { eur } from "../support/money";
 import { openMySpaceSection } from "../support/my-space";
 import { expectWalletBalance, openMyBalance } from "../support/pages";
+import { factValue, summary } from "../support/portfolio";
 import {
   DISTRIBUTION_INVESTOR_WALLET as INVESTOR_WALLET,
   DISTRIBUTION_PROMOTER_WALLET as PROMOTER_WALLET,
@@ -29,6 +30,8 @@ type DistributionSet = (typeof DISTRIBUTION_SETS)[number];
 const card = (page: Page, title: string) => page.getByRole("article", { name: title, exact: true });
 const distributeButton = (page: Page, title: string) =>
   card(page, title).getByRole("button", { name: "Repartir fondos" });
+const history = (page: Page, title: string) =>
+  card(page, title).getByRole("region", { name: "Repartos", exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 const amountField = (page: Page) => dialog(page).getByRole("textbox", { name: "Importe a repartir" });
 const heading = (page: Page, name: string) => dialog(page).getByRole("heading", { name, exact: true });
@@ -68,7 +71,7 @@ async function withdrawFromBalance(page: Page, amount: string, holder: string) {
   await expect(page.getByRole("status").filter({ hasText: "Retirada realizada" })).toBeVisible();
 }
 
-// US08.1. Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
+// US08.1, i el c3 i el c4 de la US08.2 (l'historial abans i després de repartir). Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
 export const registerDistributeFundsFlow = () => {
   test.describe("Flujo de Repartir fondos (US08.1)", () => {
     test("la entidad promotora reparte 333,33 € entre sus dos inversores: cada uno recibe su parte una sola vez y solo la inversora recibe el aviso", async ({
@@ -94,6 +97,12 @@ export const registerDistributeFundsFlow = () => {
         await expect(distributeButton(page, set.completed)).toBeVisible();
         await expect(card(page, set.pendingAcquisition).getByText("Financiación completada")).toBeVisible();
         await expect(card(page, set.pendingAcquisition).getByRole("button", { name: "Repartir fondos" })).toHaveCount(0);
+      });
+
+      // També és el punt de partida del c4: la fila que hi apareixerà és la d'aquest repartiment.
+      await test.step("US08.2 c3 · Antes de repartir, la completada aún no tiene repartos y la pendiente de adquisición no muestra ninguno", async () => {
+        await expect(history(page, set.completed)).toContainText("Aún no has hecho ningún reparto.");
+        await expect(history(page, set.pendingAcquisition)).toHaveCount(0);
       });
 
       await test.step("US08.1 c2 · El formulario muestra la oportunidad, el importe, el saldo y los inversores; se vuelve sin repartir", async () => {
@@ -179,7 +188,22 @@ export const registerDistributeFundsFlow = () => {
         expect(first).toEqual({ amount_cents: AMOUNT, idempotency_key: expect.stringMatching(UUID_V4) });
         expect(retry).toEqual(first);
 
-        await button(page, "Ver mi saldo").click();
+        await button(page, "Cerrar").click();
+        await expect(dialog(page)).toHaveCount(0);
+      });
+
+      await test.step("US08.2 c4 · El reparto nuevo aparece en el historial y en el total sin recargar, una sola vez", async () => {
+        const expectHistory = async () => {
+          await expect(history(page, set.completed).getByRole("cell")).toHaveText([/\d{4}, \d{2}:\d{2}$/, eur(AMOUNT)]);
+          await expect(history(page, set.completed).getByText("Total repartido")).toContainText(eur(AMOUNT));
+        };
+        await expectHistory();
+        await page.reload();
+        await expectHistory();
+      });
+
+      await test.step("US08.1 c5 · El saldo de la entidad baja una sola vez", async () => {
+        await openMyBalance(page);
         await expect(page).toHaveURL(/\/my-balance$/);
         await expectWalletBalance(page, AFTER_DISTRIBUTION, PROMOTER_WALLET.committed);
         await page.reload();
@@ -261,6 +285,21 @@ export const registerDistributeFundsFlow = () => {
           await expect(article).toContainText(`Has recibido ${eur(INVESTOR_SHARE)}.`);
           await investor.getByRole("link", { name: "Volver a notificaciones" }).click();
           await expect(rows).not.toContainText("Sin leer.");
+        });
+
+        await test.step("US08.3 CA1–CA3 · El reparto nuevo aparece una sola vez en la inversión y el total recibido, separado de las reservas", async () => {
+          await openMySpaceSection(investor, "Mis inversiones");
+          const completed = card(investor, set.completed);
+          await expect(completed).toHaveCount(1);
+          await expect(factValue(completed, "Total recibido")).toHaveText(eur(INVESTOR_SHARE));
+          await expect(factValue(completed, "Invertido")).toHaveText(eur(80_000));
+          await expect(completed.getByRole("region", { name: "Repartos recibidos", exact: true }).getByRole("cell")).toHaveText([
+            /\d{4}, \d{2}:\d{2}$/, eur(INVESTOR_SHARE),
+          ]);
+          await expect(summary(investor).getByRole("definition")).toHaveText([eur(80_000), eur(INVESTOR_SHARE), eur(80_000)]);
+          await expect(card(investor, set.pendingAcquisition).getByRole("region", { name: "Repartos recibidos", exact: true })).toHaveCount(0);
+          await investor.reload();
+          await expect(factValue(completed, "Total recibido")).toHaveText(eur(INVESTOR_SHARE));
         });
 
         await test.step("US08.1 c5 · La inversora tiene su parte en el saldo disponible y la puede retirar", async () => {

@@ -10,8 +10,10 @@ import { useInvestmentStore } from "../src/store/useInvestmentStore";
 import { useWalletStore } from "../src/store/useWalletStore";
 
 const fetchMock = vi.fn();
+// Part del resum de qui no té cap inversió completada.
+const NO_INVESTMENTS = { total_invested_cents: 0, total_received_cents: 0 };
 const investments = {
-  summary: { total_committed_cents: 100_000, commitments_count: 1, in_funding_count: 1 },
+  summary: { total_committed_cents: 100_000, commitments_count: 1, in_funding_count: 1, ...NO_INVESTMENTS },
   commitments: [{
     id: 11,
     amount_cents: 100_000,
@@ -29,6 +31,7 @@ const investments = {
       is_public: true,
     },
   }],
+  investments: [],
 };
 
 const jsonResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -79,13 +82,98 @@ describe("Mis inversiones: integración de página, store y API", () => {
   });
 });
 
+// US08.3: la resposta del contracte de «Mis inversiones» (backend #179), amb un compromís reservat
+// i una inversió completada de dues aportacions que ha rebut dos repartiments.
+const withReceived = {
+  summary: {
+    total_committed_cents: 100_000,
+    commitments_count: 1,
+    in_funding_count: 1,
+    total_invested_cents: 200_000,
+    total_received_cents: 3_100,
+  },
+  commitments: investments.commitments,
+  investments: [{
+    opportunity: {
+      id: 34,
+      title: "Residencial Poblenou",
+      type: "real_estate",
+      funding_status: "funded",
+      target_amount_cents: 6_000_000,
+      committed_cents: 6_000_000,
+      deadline: "2026-11-30T23:00:00Z",
+      is_public: true,
+    },
+    completed_at: "2026-11-01T10:00:00Z",
+    estimated_equity: null,
+    invested_cents: 200_000,
+    received_cents: 3_100,
+    contributions: [
+      { id: 22, amount_cents: 50_000, created_at: "2026-10-12T09:15:00Z" },
+      { id: 19, amount_cents: 150_000, created_at: "2026-10-03T17:40:00Z" },
+    ],
+    distributions: [
+      { id: 13, amount_cents: 1_550, created_at: "2026-12-01T09:30:00Z" },
+      { id: 12, amount_cents: 1_550, created_at: "2026-11-03T16:00:00Z" },
+    ],
+  }],
+};
+const PROFITABILITY =
+  "Los repartos dependen del resultado de cada inversión y pueden ser inferiores o superiores al capital invertido. La plataforma no garantiza ninguna rentabilidad.";
+
+describe("Mis inversiones: imports rebuts dels repartiments (US08.3) amb el client HTTP real", () => {
+  it("mostra la inversió completada amb les aportacions i els repartiments rebuts, els totals i l'avís", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(withReceived));
+
+    page();
+
+    const card = await screen.findByRole("article", { name: "Residencial Poblenou" });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/me/commitments", expect.objectContaining({
+      method: "GET",
+      credentials: "include",
+    }));
+    expect(within(card).getByText("Invertido").nextElementSibling).toHaveTextContent("2.000,00 €");
+    expect(within(card).getByText("Total recibido").nextElementSibling).toHaveTextContent("31,00 €");
+    expect(within(within(card).getByRole("region", { name: "Tus aportaciones" })).getAllByRole("row")).toHaveLength(3);
+    const received = within(card).getByRole("region", { name: "Repartos recibidos" });
+    expect(within(received).getAllByRole("row")).toHaveLength(3);
+    expect(within(received).getAllByText("15,50 €")).toHaveLength(2);
+    // El compromís reservat continua per separat, com fins ara.
+    expect(screen.getByRole("article", { name: "Piso en Girona" })).toHaveTextContent("Tu inversión");
+    const summary = within(screen.getByLabelText("Resumen"));
+    expect(summary.getByText("Capital invertido").nextElementSibling).toHaveTextContent("2.000,00 €");
+    expect(summary.getByText("Total recibido").nextElementSibling).toHaveTextContent("31,00 €");
+    expect(summary.getByText("Compromisos reservados").nextElementSibling).toHaveTextContent("1.000,00 €");
+    expect(screen.getByText(PROFITABILITY)).toBeInTheDocument();
+  });
+
+  it("una resposta sense les inversions completades mostra l'error, i «Reintentar» la torna a demanar", async () => {
+    // Un backend anterior a la US08.3 només envia `commitments`: el total rebut seria fals.
+    let legacy = true;
+    const withoutInvestments = { summary: withReceived.summary, commitments: withReceived.commitments };
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(legacy ? withoutInvestments : withReceived)));
+    const user = userEvent.setup({ delay: null });
+
+    page();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se han podido cargar tus inversiones.");
+    expect(screen.queryByLabelText("Resumen")).not.toBeInTheDocument();
+    legacy = false;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(await screen.findByRole("article", { name: "Residencial Poblenou" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
 // US03.2: dues aportacions separades a «Piso en Girona» (500,00 € i 1.000,00 €).
 const twoCommitments = {
-  summary: { total_committed_cents: 150_000, commitments_count: 2, in_funding_count: 2 },
+  summary: { total_committed_cents: 150_000, commitments_count: 2, in_funding_count: 2, ...NO_INVESTMENTS },
   commitments: [
     { ...investments.commitments[0], id: 12, amount_cents: 50_000, created_at: "2026-11-24T10:00:00Z" },
     investments.commitments[0],
   ],
+  investments: [],
 };
 const RETIRE_URL = "/api/opportunities/7/commitments/12/retire";
 // Resposta de RetireCommitmentResultRead: capital de l'oportunitat i saldo ja actualitzats.
@@ -137,8 +225,7 @@ describe("Mis inversiones: retirar compromiso (US03.2) con el cliente HTTP real"
 
     expect(await screen.findByText("Compromiso retirado correctamente")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(stat("Total comprometido")).toHaveTextContent("1.000,00 €");
-    expect(stat("Inversiones")).toHaveTextContent("1");
+    expect(stat("Compromisos reservados")).toHaveTextContent("1.000,00 €");
     const remaining = screen.getByRole("article", { name: "Piso en Girona" });
     expect(remaining).toHaveTextContent("44.600,00 € de 72.000,00 €");
     expect(useWalletStore.getState().balance).toEqual({ available_cents: 100_000, committed_cents: 100_000, currency: "eur" });
@@ -156,7 +243,7 @@ describe("Mis inversiones: retirar compromiso (US03.2) con el cliente HTTP real"
     await user.click(within(dialog).getByRole("button", { name: "Confirmar retirada" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("No se ha podido retirar el compromiso. Inténtalo de nuevo.");
-    expect(stat("Total comprometido")).toHaveTextContent("1.500,00 €");
+    expect(stat("Compromisos reservados")).toHaveTextContent("1.500,00 €");
     expect(useWalletStore.getState().balance).toBeNull();
 
     fails = false;
@@ -185,7 +272,7 @@ describe("Mis inversiones: retirar compromiso (US03.2) con el cliente HTTP real"
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
 
     await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Retirar compromiso" })).not.toBeInTheDocument());
-    expect(stat("Total comprometido")).toHaveTextContent("1.500,00 €");
+    expect(stat("Compromisos reservados")).toHaveTextContent("1.500,00 €");
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/me/commitments")).toHaveLength(2);
   });
 });
@@ -197,13 +284,14 @@ describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la 
   const accountB = { ...accountA, id: 2, email: "grace@example.com", first_name: "Grace", last_name: "Hopper" };
   // B té una sola aportació, a una altra oportunitat.
   const investmentsB = {
-    summary: { total_committed_cents: 30_000, commitments_count: 1, in_funding_count: 1 },
+    summary: { total_committed_cents: 30_000, commitments_count: 1, in_funding_count: 1, ...NO_INVESTMENTS },
     commitments: [{
       ...investments.commitments[0],
       id: 31,
       amount_cents: 30_000,
       opportunity: { ...investments.commitments[0].opportunity, id: 44, title: "Expansión de BioPack", type: "equity" },
     }],
+    investments: [],
   };
   const unauthorized = () => jsonResponse({ detail: "Invalid or missing session" }, 401);
 
@@ -267,7 +355,7 @@ describe("Mis inversiones: el 401 de una retirada solo cierra la sesión que la 
     expect(await investmentsHeading()).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Expansión de BioPack" })).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Piso en Girona" })).not.toBeInTheDocument();
-    expect(stat("Total comprometido")).toHaveTextContent("300,00 €");
+    expect(stat("Compromisos reservados")).toHaveTextContent("300,00 €");
     expect(within(nav).getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
     expect(screen.queryByRole("heading", { level: 1, name: "Iniciar sesión" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

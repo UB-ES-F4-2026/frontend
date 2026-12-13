@@ -18,7 +18,7 @@ export interface InvestmentOpportunity {
   is_public: boolean;
 }
 
-// Una inversió de l'usuari (backend: UserCommitmentRead). Cada compromís va per separat.
+// Un compromís reservat de l'usuari (backend: UserCommitmentRead). Cada aportació va per separat.
 export interface Investment {
   id: number;
   amount_cents: number;
@@ -28,22 +28,58 @@ export interface Investment {
   // Si ara es pot retirar: oportunitat en finançament, abans del tancament, sense l'objectiu
   // assolit i que no sigui l'aportació inicial del promotor. Ho decideix el backend.
   can_retire: boolean;
-  completed_at?: string | null;
   opportunity: InvestmentOpportunity;
 }
 
+// Una aportació a una inversió completada (backend: ContributionRead).
+export interface Contribution {
+  id: number;
+  amount_cents: number;
+  created_at: string;
+}
+
+// Un repartiment rebut (backend: ReceivedDistributionRead). `amount_cents` és la part de l'usuari,
+// mai el total repartit; `created_at` és el moment del repartiment.
+export interface ReceivedDistribution {
+  id: number;
+  amount_cents: number;
+  created_at: string;
+}
+
+// Una inversió en una oportunitat amb l'adquisició completada (backend: UserInvestmentRead, US08.3).
+// N'hi ha una per oportunitat: totes les aportacions completades hi van agrupades, perquè els
+// repartiments es calculen per compte i oportunitat.
+export interface CompletedInvestment {
+  opportunity: InvestmentOpportunity;
+  completed_at: string;
+  // Sobre el total invertit; null en les immobiliàries.
+  estimated_equity: number | string | null;
+  invested_cents: number;
+  // Suma de `distributions`; 0 si encara no se n'ha rebut cap.
+  received_cents: number;
+  // Les dues llistes, del més recent al més antic.
+  contributions: Contribution[];
+  distributions: ReceivedDistribution[];
+}
+
 export interface InvestmentsSummary {
-  // Coincideix amb el saldo compromès de «Mi saldo».
+  // Suma dels compromisos reservats: coincideix amb el saldo compromès de «Mi saldo».
   total_committed_cents: number;
+  // Compromisos reservats, no inversions completades.
   commitments_count: number;
   // Compromisos en oportunitats en finançament: dos a la mateixa oportunitat compten dos.
   in_funding_count: number;
+  // Totals de les inversions completades.
+  total_invested_cents: number;
+  total_received_cents: number;
 }
 
-// Resposta de GET /api/me/commitments, de la inversió més recent a la més antiga.
+// Resposta de GET /api/me/commitments: els compromisos reservats (del més recent al més antic) i
+// les inversions completades (de l'adquisició completada més recent a la més antiga), per separat.
 export interface Investments {
   summary: InvestmentsSummary;
   commitments: Investment[];
+  investments: CompletedInvestment[];
 }
 
 // Resposta de POST /api/opportunities/{id}/commitments/{commitment_id}/retire
@@ -77,13 +113,41 @@ const toRetireError = (error: unknown): string => {
 const isCents = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-// El resum es deriva de les aportacions vigents, com fa el backend a GET /api/me/commitments.
-// Recalcular-lo (en lloc de restar) evita descomptar dues vegades una aportació que una consulta
-// posterior a la retirada ja no incloïa.
-const summarize = (commitments: Investment[]): InvestmentsSummary => ({
-  total_committed_cents: commitments
-    .filter((item) => item.completed_at == null)
-    .reduce((total, item) => total + item.amount_cents, 0),
+const isDate = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+// Una aportació o un repartiment rebut: identificador, import positiu i data.
+const isEntry = (value: unknown): value is Contribution => {
+  if (!isObject(value)) return false;
+  const { id, amount_cents, created_at } = value;
+  return Number.isSafeInteger(id) && isCents(amount_cents) && amount_cents > 0 && isDate(created_at);
+};
+
+const isCompletedInvestment = (value: unknown): value is CompletedInvestment => {
+  if (!isObject(value) || !isObject(value.opportunity) || !isDate(value.completed_at)) return false;
+  const { invested_cents, received_cents, contributions, distributions } = value;
+  return isCents(invested_cents) && isCents(received_cents)
+    && Array.isArray(contributions) && contributions.length > 0 && contributions.every(isEntry)
+    && Array.isArray(distributions) && distributions.every(isEntry);
+};
+
+// Comprova el que hi afegeix la US08.3. Sense `investments` (un backend anterior) o amb un import
+// no vàlid, els totals invertits i rebuts serien falsos: la resposta es tracta com un error.
+const parseInvestments = (data: unknown): Investments | null => {
+  if (!isObject(data) || !isObject(data.summary)) return null;
+  const { summary, commitments, investments } = data;
+  if (!isCents(summary.total_invested_cents) || !isCents(summary.total_received_cents)) return null;
+  if (!Array.isArray(commitments) || !Array.isArray(investments) || !investments.every(isCompletedInvestment)) return null;
+  return data as unknown as Investments;
+};
+
+// La part del resum que depèn dels compromisos reservats, com la calcula el backend a
+// GET /api/me/commitments. Recalcular-la (en lloc de restar) evita descomptar dues vegades una
+// aportació que una consulta posterior a la retirada ja no incloïa. Els totals de les inversions
+// completades no canvien en retirar un compromís.
+const summarize = (commitments: Investment[]) => ({
+  total_committed_cents: commitments.reduce((total, item) => total + item.amount_cents, 0),
   commitments_count: commitments.length,
   in_funding_count: commitments.filter((item) => item.opportunity.funding_status === "in_funding").length,
 });
@@ -118,9 +182,11 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
     const requestId = ++latestRequest;
     set({ status: "loading", details: "" });
     try {
-      const data = await fintechGet<Investments>("/me/commitments", { signal: AbortSignal.timeout(5000) });
+      const data = await fintechGet<unknown>("/me/commitments", { signal: AbortSignal.timeout(5000) });
       if (requestId !== latestRequest) return;
-      set({ status: "success", investments: data });
+      const investments = parseInvestments(data);
+      if (!investments) throw new Error("Respuesta de inversiones no válida");
+      set({ status: "success", investments });
     } catch (error: unknown) {
       if (requestId !== latestRequest) return;
       const details = error instanceof ApiError && error.status === 401 ? "" : INVESTMENTS_ERROR;
@@ -132,9 +198,10 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
     if (get().status !== "success") return;
     const requestId = ++latestRequest;
     try {
-      const data = await fintechGet<Investments>("/me/commitments", { signal: AbortSignal.timeout(5000) });
+      const data = await fintechGet<unknown>("/me/commitments", { signal: AbortSignal.timeout(5000) });
       if (requestId !== latestRequest || get().status !== "success") return;
-      set({ investments: data });
+      const investments = parseInvestments(data);
+      if (investments) set({ investments });
     } catch {
       // La llista que es mostra continua sent vàlida fins a la propera consulta.
     }
@@ -188,7 +255,11 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
                 }
               : item,
           );
-        set({ status: "success", details: "", investments: { summary: summarize(commitments), commitments } });
+        set({
+          status: "success",
+          details: "",
+          investments: { ...current, summary: { ...current.summary, ...summarize(commitments) }, commitments },
+        });
       } else {
         // Resposta inesperada o llista no carregada: la retirada s'ha fet, es torna a llegir.
         void get().fetchInvestments();

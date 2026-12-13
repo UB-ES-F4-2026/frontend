@@ -51,10 +51,6 @@ export default function MyWalletPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Mi saldo</h1>
           <p className="mt-2 text-muted">Consulta el importe disponible en tu cuenta.</p>
-          {/* Avís permanent de la US 04.1: tots els imports d'aquest MVP són simulats. */}
-          <p className="mt-1 text-sm text-muted">
-            Entorno de simulación. Este saldo no representa dinero real.
-          </p>
         </div>
 
         {deposit && (
