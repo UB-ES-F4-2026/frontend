@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { ApiError, fintechGet, fintechPost, type RequestStatus } from "../service/api";
+import { ApiError, fintechGet, fintechPost, SESSION_EXPIRED, type RequestStatus } from "../service/api";
+import { getSessionRevision } from "./useAuthStore";
 import type {
   BusinessOpportunityGetResponse,
   OpportunityType,
@@ -70,6 +71,7 @@ const withoutAcquisition = (summary: ModerationSummary | null, id: number): Mode
 let latestSummaryRequest = 0;
 let latestAcquisitionsRequest = 0;
 let latestDetailRequest = 0;
+let completionRevision = 0;
 
 // 403: el backend no reconeix el compte com a moderador. 401: SessionManager ja porta al login.
 const dataError = (error: unknown) =>
@@ -147,6 +149,9 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
   completeAcquisition: async (id) => {
     // Evita el doble enviament: un sol procés de compleció alhora.
     if (get().completingId !== null) return false;
+    const revision = ++completionRevision;
+    const session = getSessionRevision();
+    const isCurrent = () => revision === completionRevision && session === getSessionRevision();
     set({ completingId: id, completion: null });
     // L'adquisició ja no és pendent: surt de la llista i del recompte del panell.
     const removeFromLists = () =>
@@ -156,12 +161,19 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
       }));
     try {
       // Procediment acordat (backend #148): el moderador confirma que l'operació externa s'ha completat.
-      await fintechPost(`/moderation/acquisitions/${id}/complete`, { external_operation_confirmed: true });
+      await fintechPost(`/moderation/acquisitions/${id}/complete`, { external_operation_confirmed: true }, { skipSessionRedirect: true });
+      if (!isCurrent()) return false;
       removeFromLists();
       set({ completion: { kind: "success", message: ACQUISITION_COMPLETED } });
       return true;
     } catch (error: unknown) {
-      if (error instanceof ApiError && error.status === 401) return false;
+      // Una resposta antiga no pot modificar dades ni expulsar una sessió nova.
+      if (!isCurrent()) return false;
+      if (error instanceof ApiError && error.status === 401) {
+        set({ completingId: null });
+        window.dispatchEvent(new Event(SESSION_EXPIRED));
+        return false;
+      }
       if (error instanceof ApiError && error.status === 403) {
         // El compte ja no és moderador: la pàgina denega l'accés sense missatge.
         set({ acquisitionsStatus: "error", acquisitionsError: MODERATION_FORBIDDEN });
@@ -180,10 +192,13 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
       }
       return false;
     } finally {
-      set({ completingId: null });
+      if (revision === completionRevision) set({ completingId: null });
     }
   },
-  resetCompletion: () => set({ completion: null }),
+  resetCompletion: () => {
+    completionRevision++;
+    set({ completingId: null, completion: null });
+  },
   detailStatus: "idle",
   detailError: "",
   detail: null,

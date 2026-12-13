@@ -138,7 +138,7 @@ describe("Completar adquisición: compleció correcta", () => {
 
     await complete(u, "Piso en Girona");
 
-    expect(post).toHaveBeenCalledWith("/moderation/acquisitions/7/complete", { external_operation_confirmed: true });
+    expect(post).toHaveBeenCalledWith("/moderation/acquisitions/7/complete", { external_operation_confirmed: true }, { skipSessionRedirect: true });
     expect(await screen.findByText(ACQUISITION_COMPLETED)).toBeInTheDocument();
     expect(screen.queryByText("Piso en Girona")).not.toBeInTheDocument();
     // Es pot continuar consultant la llista.

@@ -503,3 +503,25 @@ Identificadors CA segons l'ordre dels criteris de la issue #127.
 La moderadora i la inversora del seed són de només lectura; el flux no completa
 adquisicions, no altera imports i no afirma recomptes globals que altres fluxos
 puguin canviar. La resta de fluxos mantenen les seves oportunitats pròpies.
+
+## US07.2 · Completar adquisicions (#128)
+
+| Criteri de Trello | Funcional | Integració i unitàries |
+|---|---|---|
+| c5 · Confirmació de l'operació externa | `complete-acquisition.flow.ts` c5: casella obligatòria i cancel·lació | `CompleteAcquisition.integration.test.tsx`, `CompleteAcquisition.test.tsx` |
+| c5–c6 · Compleció, sortida de la llista, recompte i avís | c5–c6: POST real, llista i panell | Integració: payload, cookie, càrrega i actualització de llista i panell |
+| c5 · Consum de reserves i inversions completades | c5–c6: saldo disponible i reservat a 0; historial amb `completed_at` i sense retirada | Backend `test_acquisition_completion_integration.py` |
+| c7 · Cap segon descompte ni operació duplicada | c7: dues pestanyes obertes, avís de duplicat i saldo inalterat | Integració: 409; unitàries: doble enviament |
+| c8 · Error sense compleció parcial | — | Integració: error i reintent; backend: rollback i concurrència |
+| Tasca · Respostes obsoletes | — | Unitats: canvi de sessió i operacions noves; integració: 200/401/500 tardans sense alterar la sessió actual |
+
+El flux de compleció és una continuació dins de cadascun dels dos tests de
+`funding-completion.flow.ts`, registrats a `home.spec.ts`: cada intent finança
+la seva pròpia bessona i tot seguit la completa. No hi ha dependència entre
+tests ni oportunitats compartides amb un altre flux. La moderadora només opera
+sobre la bessona d'aquell intent; no es completa cap oportunitat de la cartera
+de referència. Les reserves consumides són les d'aquesta bessona, inclosa
+l'aportació del compte de capital que el seed ja hi havia compromès.
+
+Els E2E no fixen un recompte global entre dues consultes: comproven l'absència
+de l'oportunitat pròpia i el recompte que correspon a la resposta del panell.

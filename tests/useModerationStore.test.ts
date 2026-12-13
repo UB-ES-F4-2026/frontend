@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, fintechGet, fintechPost } from "../src/service/api";
+import { useAuthStore } from "../src/store/useAuthStore";
 import {
   ACQUISITION_ALREADY_COMPLETED,
   ACQUISITION_COMPLETED,
@@ -135,7 +136,7 @@ describe("useModerationStore: completar una adquisició (US07.2)", () => {
 
     expect(await useModerationStore.getState().completeAcquisition(7)).toBe(true);
 
-    expect(fintechPost).toHaveBeenCalledWith("/moderation/acquisitions/7/complete", { external_operation_confirmed: true });
+    expect(fintechPost).toHaveBeenCalledWith("/moderation/acquisitions/7/complete", { external_operation_confirmed: true }, { skipSessionRedirect: true });
     expect(useModerationStore.getState()).toMatchObject({
       acquisitions: [list[1]],
       completingId: null,
@@ -166,5 +167,41 @@ describe("useModerationStore: completar una adquisició (US07.2)", () => {
     await useModerationStore.getState().completeAcquisition(7);
 
     expect(useModerationStore.getState().completion).toBeNull();
+  });
+
+  it.each(["success", "401", "403", "500"])("descarta la resposta %s després de canviar de sessió", async (result) => {
+    let resolve!: (value: unknown) => void;
+    let reject!: (error: unknown) => void;
+    vi.mocked(fintechPost).mockReturnValue(new Promise((done, fail) => { resolve = done; reject = fail; }));
+    useModerationStore.setState({ acquisitions: list });
+    const expired = vi.fn();
+    window.addEventListener("auth:session-expired", expired);
+    try {
+      const pending = useModerationStore.getState().completeAcquisition(7);
+      useAuthStore.getState().clearSession();
+      if (result === "success") resolve({});
+      else reject(new ApiError("Old response", Number(result), null));
+      expect(await pending).toBe(false);
+      expect(expired).not.toHaveBeenCalled();
+      expect(useModerationStore.getState()).toMatchObject({ acquisitions: list, completion: null, completingId: null });
+    } finally { window.removeEventListener("auth:session-expired", expired); }
+  });
+
+  it("una resposta després de sortir no substitueix ni desbloqueja una compleció nova", async () => {
+    let finishOld!: (value: unknown) => void;
+    let finishNew!: (value: unknown) => void;
+    vi.mocked(fintechPost)
+      .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishNew = resolve; }));
+    useModerationStore.setState({ acquisitions: list });
+    const old = useModerationStore.getState().completeAcquisition(7);
+    useModerationStore.getState().resetCompletion();
+    const current = useModerationStore.getState().completeAcquisition(44);
+    finishOld({});
+    expect(await old).toBe(false);
+    expect(useModerationStore.getState()).toMatchObject({ completingId: 44, completion: null, acquisitions: list });
+    finishNew({});
+    expect(await current).toBe(true);
+    expect(useModerationStore.getState().acquisitions).toEqual([list[0]]);
   });
 });

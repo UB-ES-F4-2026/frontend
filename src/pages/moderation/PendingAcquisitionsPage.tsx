@@ -39,6 +39,7 @@ export default function PendingAcquisitionsPage() {
   useEffect(() => {
     resetCompletion();
     void fetchAcquisitions();
+    return resetCompletion;
   }, [fetchAcquisitions, resetCompletion]);
 
   // El backend no reconeix el compte com a moderador: es denega sense cap missatge.
