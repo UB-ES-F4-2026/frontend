@@ -10,11 +10,14 @@ export interface MySpaceSection {
 // Pestanyes de «Mi espacio» en l'ordre de la US01.10. «Oportunidades guardadas» de moment només
 // reserva la pestanya i la ruta: el contingut arriba amb la US02.4. Les seccions que ja existien
 // conserven les seves rutes: els enllaços i els fluxos de saldo i creació no canvien.
+// «Notificaciones» (US05.3) és per a tots els comptes: va just abans de «Mis oportunidades», que
+// continua sent l'última pestanya (US01.10 c4).
 export const MY_SPACE_SECTIONS: readonly MySpaceSection[] = [
   { label: "Mis datos", to: "/my-data" },
   { label: "Mi saldo", to: "/my-balance" },
   { label: "Mis inversiones", to: "/my-investments" },
   { label: "Oportunidades guardadas", to: "/saved-opportunities" },
+  { label: "Notificaciones", to: "/notifications" },
   { label: "Mis oportunidades", to: "/my-opportunities", promoterOnly: true },
 ];
 

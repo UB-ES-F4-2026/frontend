@@ -1,4 +1,4 @@
-import type { Promoter } from "../../../store/useOpportunityStore";
+import type { Promoter, OpportunityImage } from "../../../store/useOpportunityStore";
 import type { GalleryImage } from "./OpportunityGallery";
 
 // Format compartit pels detalls d'oportunitat (immobiliària i empresarial).
@@ -68,6 +68,7 @@ export const splitDescription = (description: string) => {
 };
 
 interface GallerySource {
+  images?: OpportunityImage[];
   title: string;
   cover_image_url: string | null;
   promoter: Promoter;
@@ -78,6 +79,13 @@ export const buildGalleryImages = (
   opportunity: GallerySource,
   images: string[] | null = null,
 ): GalleryImage[] => {
+  // L'API ordena les imatges i deriva la portada de la primera.
+  if (opportunity.images?.length) {
+    return opportunity.images.map((image, index) => ({
+      src: image.url,
+      alt: image.alt || `Imagen ${index + 1} de ${opportunity.title}`,
+    }));
+  }
   if (images && images.length > 0) {
     return images.map((image, index) => ({
       src: image,

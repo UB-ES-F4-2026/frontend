@@ -16,7 +16,8 @@ vi.mock("../src/service/api", async (importOriginal) => ({
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_promoter: false };
 const promoter = { ...investor, id: 2, email: "promotora@example.com", is_promoter: true };
 
-const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas"];
+// «Notificaciones» (US05.3) és per a tots els comptes; «Mis oportunidades» continua al final.
+const INVESTOR_TABS = ["Mis datos", "Mi saldo", "Mis inversiones", "Oportunidades guardadas", "Notificaciones"];
 const PROMOTER_TABS = [...INVESTOR_TABS, "Mis oportunidades"];
 
 function CurrentPath() {
@@ -33,6 +34,8 @@ function renderMySpace(path = "/my-data") {
           <Route path="/my-balance" element={<h2>Sección simulada: saldo</h2>} />
           <Route path="/my-investments" element={<h2>Sección simulada: inversiones</h2>} />
           <Route path="/saved-opportunities" element={<h2>Sección simulada: guardadas</h2>} />
+          <Route path="/notifications" element={<h2>Sección simulada: notificaciones</h2>} />
+          <Route path="/notifications/:id" element={<h2>Sección simulada: detalle de notificación</h2>} />
           <Route path="/my-opportunities" element={<h2>Sección simulada: oportunidades</h2>} />
         </Route>
       </Routes>
@@ -52,7 +55,7 @@ beforeEach(() => {
 });
 
 describe("Mi espacio: títol (US01.10 c1)", () => {
-  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities"])("a %s mostra el títol «Mi espacio» i el subtítol sobre la secció", (path) => {
+  it.each(["/my-data", "/my-balance", "/my-investments", "/saved-opportunities", "/notifications", "/notifications/31"])("a %s mostra el títol «Mi espacio» i el subtítol sobre la secció", (path) => {
     renderMySpace(path);
 
     expect(screen.getByRole("heading", { level: 1, name: "Mi espacio" })).toBeInTheDocument();
@@ -67,6 +70,7 @@ describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
     ["Mi saldo", "/my-balance"],
     ["Mis inversiones", "/my-investments"],
     ["Oportunidades guardadas", "/saved-opportunities"],
+    ["Notificaciones", "/notifications"],
   ])("la pestanya «%s» apunta a %s", (name, href) => {
     renderMySpace();
 
@@ -78,6 +82,9 @@ describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
     ["/my-balance", "Mi saldo"],
     ["/my-investments", "Mis inversiones"],
     ["/saved-opportunities", "Oportunidades guardadas"],
+    ["/notifications", "Notificaciones"],
+    // El detall d'una notificació manté seleccionada la pestanya de la llista (US05.3).
+    ["/notifications/31", "Notificaciones"],
   ])("a %s només «%s» és activa i porta el subratllat groc", (path, label) => {
     renderMySpace(path);
     const active = tabBar().getByRole("link", { name: label });
@@ -99,6 +106,7 @@ describe("Mi espacio: barra de seccions (US01.10 c2)", () => {
       ["Mi saldo", "/my-balance", "Sección simulada: saldo"],
       ["Mis inversiones", "/my-investments", "Sección simulada: inversiones"],
       ["Oportunidades guardadas", "/saved-opportunities", "Sección simulada: guardadas"],
+      ["Notificaciones", "/notifications", "Sección simulada: notificaciones"],
       ["Mis datos", "/my-data", "Sección simulada: datos"],
     ]) {
       await user.click(tabBar().getByRole("link", { name: tab }));
@@ -195,5 +203,18 @@ describe("Mi espacio: accés al panell de moderació (US07.0)", () => {
 
     expect(panelButton()).not.toBeInTheDocument();
     expect(fintechGet).not.toHaveBeenCalled();
+  });
+});
+
+describe("Mi espacio: pestanya «Notificaciones» (US05.3 c1)", () => {
+  it.each([
+    ["sense entitat promotora", investor, INVESTOR_TABS],
+    ["amb entitat promotora", promoter, PROMOTER_TABS],
+  ])("un compte %s la veu just després d'«Oportunidades guardadas»", (_case, account, tabs) => {
+    useAuthStore.setState({ active_account: account });
+    renderMySpace();
+
+    expect(tabNames()).toEqual(tabs);
+    expect(tabNames().indexOf("Notificaciones")).toBe(tabNames().indexOf("Oportunidades guardadas") + 1);
   });
 });

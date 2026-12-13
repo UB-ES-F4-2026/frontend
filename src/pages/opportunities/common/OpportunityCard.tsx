@@ -1,9 +1,6 @@
 import { Card } from "@heroui/react";
 import { Opportunity } from "../../../store/useOpportunityStore";
 import { useNavigate } from "react-router";
-import { useAuthStore } from "../../../store/useAuthStore";
-import { useState } from "react";
-import LoginToViewDetailModal from "../dialogs/LoginToViewDetailModal";
 import SaveOpportunityButton from "./SaveOpportunityButton";
 import { FUNDING_STATUS_LABELS } from "./opportunityStatus";
 
@@ -30,15 +27,7 @@ const OpportunityCard = ({opportunity} : OpportunityCardProps) => {
     const opportunityType = opportunity.type;
     const opportunityPrefix = opportunityType === "real_estate" ? "real-estate" : "equity";
 
-    const account = useAuthStore((state) => state.active_account);
-    const [showLoginAlert, setShowLoginAlert] = useState(false);
-    
     const handleOpportunityClick = () => {
-        // El detall empresarial és públic; l'immobiliari encara demana sessió.
-        if(opportunityType === "real_estate" && !account){
-            setShowLoginAlert(true);
-            return;
-        }
         navigate(`/opportunities/${opportunityPrefix}/${opportunity.id}`);
     }
     
@@ -123,9 +112,6 @@ const OpportunityCard = ({opportunity} : OpportunityCardProps) => {
                     )}
                 </Card.Footer>
             </Card>
-            {showLoginAlert && (
-                <LoginToViewDetailModal isOpen={showLoginAlert} onClose={() => setShowLoginAlert(false)} />
-            )}
         </>
     );
 }

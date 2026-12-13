@@ -1,5 +1,16 @@
 # Traçabilitat: criteris d'acceptació → proves
 
+## BUG05 · Participació estimada amb import no vàlid (#130)
+
+| Criteri | Evidència |
+|---|---|
+| Import superior al pendent: targeta vermella sense percentatge | `CommitInvestment.test.tsx` › «si l'import supera el pendent, informa a la targeta i amaga la participació estimada»; inclou recuperar l'estimació amb un import igual al pendent |
+| «Continuar» conserva l'error de validació | `CommitInvestment.test.tsx` › «amb un import superior al pendent, «Continuar» conserva l'error vermell de validació» |
+| Proves de regressió | Mateix fitxer: estimació inicial, canvis d'import, import buit, mínim i saldo insuficient |
+
+La validació de la targeta és de component amb servei simulat. No requereix
+cap canvi de contracte amb el backend.
+
 Per a cada història d'usuari implementada a `dev`, quina prova cobreix cada
 criteri i a quina capa. Els criteris són els de les targetes del Trello; els
 números (`c1`, `CA04`) són els de cada targeta.
@@ -66,13 +77,17 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | US03.1.2 Inversió empresarial | c1–c6, c9 | `business-investment.flow` | F `CommitInvestment.integration` · B `test_opportunity_commitments` | F `contributionAmount`, `CommitInvestment` · B `test_commitments_unit` |
 | | c7, c10 | `funding-completion.flow` | B `test_opportunity_commitments` | — |
 | | c8 | — (mateix diàleg i ruta que US03.1.1 c7) | F `CommitInvestment.integration` · B `test_opportunity_commitments` | F `CommitInvestment` |
+| US03.2 Retirar un compromís | c1–c5, c9, c12 | `commitment-retirement.flow` | F `MyInvestments.integration` · B `test_commitment_retirement_integration` | F `MyInvestments`, `useInvestmentStore` · B `test_commitment_retirement_unit` |
+| | c6, c7, c8 | `commitment-retirement.flow` (comptes del seed, només lectura) | B `test_commitment_retirement_integration`, `test_user_commitments` | F `MyInvestments` · B `test_commitment_retirement_unit` |
+| | c10 | — (un error inesperat no es pot provocar a l'entorn E2E) | F `MyInvestments.integration` (503 i reintent) | F `MyInvestments`, `useInvestmentStore` |
+| | c11 | `commitment-retirement.flow`, `my-investments.flow` (sense sessió); compromís d'un altre usuari, cap | B `test_commitment_retirement_integration` (sessió caducada, compromís d'un altre usuari) | F `useInvestmentStore` (401 sense missatge) |
 | SPK02 Aportacions simultànies | — | — | B `test_opportunity_commitments`, `test_commitments`, `test_wallet_flows_integration` | — |
 
 ## Entitat promotora i cartera
 
 | Història | Criteris | Funcional | Integració | Unitària |
 |---|---|---|---|---|
-| US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
+| US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
 | US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` · B `test_promoter_opportunities` | F `MyOpportunities`, `Header` |
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
@@ -106,11 +121,9 @@ issue o una decisió de producte sobre la targeta.
 | US02.3.1 | CA04: `%` i `_` es cerquen literalment | Es descarten com a puntuació |
 | US02.3.1 | CA08: «Limpiar búsqueda» | No hi ha cap control amb aquest text |
 | US02.3.1 | CA12: «Reintentar» conserva la cerca | Torna a demanar el catàleg sense filtres mentre el camp i el selector encara els mostren |
-| US02.2.1 | Detall consultable sense sessió | Des del catàleg un visitant rep «Inicia sesión para ver los detalles»; l'enllaç directe sí que el mostra |
 | US02.2.1 | «Mapa no disponible» sense coordenades | Es dibuixa un mapa a 0,0 |
 | US02.2.1 | «Viviendas previstas» només per a residencial i mixt | Es mostra sempre, amb «0» quan no n'hi ha |
 | US02.2.1 | «Tipo de inmueble» | No es mostra |
-| US02.2.1 | Galeria amb totes les imatges | Només es veu la portada |
 | US02.2.1 | «Oportunidad no disponible» | Un `404` es presenta com a error de càrrega amb «Reintentar» |
 | US05.2 | c3: capital compromès del resum | Just després d'enviar una oportunitat amb aportació inicial, el resum mostra 0,00 € i la targeta 5.000,00 € |
 | US05.2 | c7: missatge de llista buida | «Aún no has publicado ninguna oportunidad» apareix amb oportunitats pendents a la llista |
@@ -123,6 +136,8 @@ issue o una decisió de producte sobre la targeta.
 | Caducitat de la sessió per inactivitat (TR05 c3, US01.8 CA10) | Depèn del rellotge | `test_auth`, `test_session_protection_integration` |
 | Matrius de validació, càrrega i errors amb «Reintentar» | Molts casos, cap recorregut nou | Proves unitàries i d'integració de cada pàgina |
 | Concurrència (SPK02) | No es pot provocar des del navegador | `test_opportunity_commitments`, `test_wallet_flows_integration` |
+| Error inesperat en retirar un compromís (US03.2 c10) | No es pot provocar a l'entorn E2E | `MyInvestments.integration`, `MyInvestments`, `useInvestmentStore` |
+| Retirar el compromís d'un altre usuari (US03.2 c11) | La interfície només mostra els compromisos propis | `test_commitment_retirement_integration` |
 
 ## Mètrica de cobertura per criteri
 
@@ -525,3 +540,101 @@ l'aportació del compte de capital que el seed ja hi havia compromès.
 
 Els E2E no fixen un recompte global entre dues consultes: comproven l'absència
 de l'oportunitat pròpia i el recompte que correspon a la resposta del panell.
+
+## BUG04 · Galeria de les oportunitats (#131)
+
+| Criteri | Evidència |
+|---|---|
+| c1 · Imatges de la clau arrel images, en ordre | `RealEstateDetail.integration.test.tsx` i `BusinessDetail.integration.test.tsx`, cas BUG04: dues imatges reals del contracte HTTP; la portada i la imatge del promotor no substitueixen la galeria |
+| c2 · Fletxes segons el nombre d'imatges | `OpportunityGallery.test.tsx`: una imatge sense controls i diverses amb navegació; `RealEstate.test.tsx`: miniatures i teclat |
+| c3 · Control de la vista ampliada | `OpportunityGallery.test.tsx`: anterior torna enrere si hi ha diverses imatges; amb una sola no es mostren fletxes; tancament retorna el focus |
+| c4 · E2E | `opportunity-gallery.flow.ts`: consulta la resposta real, comprova cada imatge, ampliació, controls i focus als dos tipus de detall |
+
+El seed actual retorna una imatge per oportunitat. Els E2E verifiquen aquest
+cas amb backend real i recorren totes les imatges si el seed n'incorpora més.
+La regressió de diverses imatges queda coberta explícitament a la integració
+dels dos detalls i a les proves del component, sense simular l'API als E2E.
+
+## BUG07 · Detall immobiliari públic (#133)
+
+| Criteri | Evidència |
+|---|---|
+| c1–c2 · Consulta pública sense modal | `RealEstate.test.tsx` i `Opportunities.integration.test.tsx`: accés directe i des de la targeta sense sessió |
+| c3 · Invertir requereix sessió | Mateixos fitxers: «Quiero invertir» porta al login sense obrir el formulari |
+| c4 · Regressió E2E | `real-estate-investment.flow.ts`, pas BUG07 c1–c3: catàleg, accés directe i login per invertir; amb sessió es conserva el formulari |
+
+## Notificacions
+
+| Història | Criteris | Funcional | Integració | Unitària |
+|---|---|---|---|---|
+| US05.3 | c1, c6 · accés i estat buit | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c3, c4, c7 · ordre, dades i no llegides | `notifications.flow` | F `Notifications.integration` | F `Notifications` |
+| | c8–c10 · lectura persistent i reobertura | `notifications.flow` | F `Notifications.integration` | F `useNotificationStore` |
+| | c5 · privacitat; accés sense sessió | `notifications.flow` | F `PrivateRoutes.integration` | F `Notifications` |
+
+## US06.2 · Editar oportunitats (#124)
+
+| Criteri | Evidència |
+|---|---|
+| c1 · Accions només gestionables | `MyOpportunities.test.tsx`, `PrivateRoutes.integration.test.tsx`; E2E `edit-opportunity.flow.ts` amb oportunitats pròpies pendents |
+| c2 · Formulari preomplert del tipus correcte | `EditOpportunity.test.tsx`, `EditOpportunity.integration.test.tsx`, `opportunityChanges.test.ts`; E2E per als dos tipus |
+| c3 · Validar, persistir i mostrar confirmació | `EditOpportunity.integration.test.tsx`; E2E comprova PATCH real i lectura posterior de les dades desades |
+| c4 · Confirmar abans de descartar | `useLeaveGuard.test.tsx`, `HistoryLeaveGuard.test.tsx`, `EditOpportunity.test.tsx`; E2E de Cancel·lar, continuar editant, descartar, Atrás i avís natiu de recàrrega |
+| c5 · Errors recuperables i pèrdua de permisos de gestió | `useOpportunityEditStore.test.ts`, `EditOpportunity.integration.test.tsx` |
+| c6 · Independència i regressió | `useOpportunityEditStore.test.ts` descarta respostes tardanes després de reset o canvi de sessió; el 401 antic no tanca la sessió actual |
+
+Els E2E creen un compte promotor i una oportunitat de cada tipus per intent
+mitjançant les rutes públiques de registre i creació. No modifiquen comptes ni
+oportunitats del seed. El diàleg d'Atrás conserva l'historial amb `useBlocker`;
+recarregar o tancar la pestanya usa l'avís natiu `beforeunload` del navegador.
+
+## US06.2 · Cancel·lar oportunitats (#125)
+
+Criteris de la història relacionats amb la cancel·lació. B és
+`test_opportunity_cancellation_integration.py` del backend.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| c1 · «Cancelar oportunidad» a les gestionables, també pendents | `cancel-opportunity.flow.ts` c1–c2 | F `MyOpportunities.test.tsx` (accions només amb `can_manage`) |
+| c2 · Les aportacions pròpies no ho impedeixen | `cancel-opportunity.flow.ts` c1–c2 i c9 (aportació inicial de 5.000,00 €) | B `test_cancels_and_returns_every_contribution_of_the_promoter` |
+| c3 · Bloqueig per aportacions externes actives | — (cap flux pot publicar la seva oportunitat: no hi ha ruta d'aprovació) | F `MyOpportunities.test.tsx` · B `test_an_active_contribution_of_another_investor_blocks_it` |
+| c7 · Diàleg amb títol, nom, pregunta i botons | `cancel-opportunity.flow.ts` c7 | F `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` |
+| c8 · «Volver» o tancar no canvia res | `cancel-opportunity.flow.ts` c8 («Volver», Escape i «Mi saldo») | F `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` |
+| c9 · Cancel·lació, retorn dels imports i avís | `cancel-opportunity.flow.ts` c9 (avís, llista, detall `404` i «Mi saldo») | F `CancelOpportunity.integration.test.tsx` (llista, resum i «Mi saldo») · B `test_a_cancelled_opportunity_is_no_longer_public_nor_fundable`, `test_a_failure_while_committing_leaves_everything_unchanged` |
+| c10 · Sense imports, el saldo no canvia | `cancel-opportunity.flow.ts` c10 | F `MyOpportunities.test.tsx` (sense frase de retorn ni consulta del saldo) · B `test_without_committed_amounts_the_balance_does_not_change` |
+| c11 · Protecció | `cancel-opportunity.flow.ts` c11 (una altra entitat rep `404`) | B `test_requires_a_session`, `test_a_user_without_a_promoting_entity_cannot_cancel`, `test_opportunities_of_another_entity_are_not_found` · F `CancelOpportunity.integration.test.tsx` (`401` porta al login) |
+| c12 · Deixa d'estar disponible | `cancel-opportunity.flow.ts` c12 (cancel·lada per una altra via amb el diàleg obert; s'abona una sola vegada) | F `useOpportunityEditStore.test.ts` (`404`, `409`), `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` · B `test_a_second_cancellation_is_rejected_and_returns_nothing_again`, `test_a_contribution_that_arrives_first_blocks_the_cancellation`, `test_two_simultaneous_cancellations_return_the_amounts_once` |
+| c13 · Error en cancel·lar | — (cal que falli l'API) | F `useOpportunityEditStore.test.ts` (`500`, xarxa), `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` (error i reintent) |
+| c14 · Recuperar la gestió després de retirar | — (cal una oportunitat publicada) | B `test_a_retired_contribution_of_another_investor_does_not_block_it` · F `MyOpportunities.test.tsx` (les accions segueixen `can_manage`) |
+| Tasca · Evitar el doble enviament | — | F `useOpportunityEditStore.test.ts`, `MyOpportunities.test.tsx`, `CancelOpportunity.integration.test.tsx` (una sola petició amb doble clic i Escape) |
+
+Els fluxos registren una entitat promotora per intent i hi creen les oportunitats
+per l'API de creació; no modifiquen comptes ni oportunitats del seed. Quan hi
+hagi una ruta d'aprovació (US07.1), c3, c14 i la sortida del catàleg (c9) poden
+passar a funcional.
+
+## Revisió completa US07.2 abans de la integració a dev
+
+La decisió del PO del 08/12/2026 és confirmar una operació externa ja finalitzada,
+segons [backend #148](https://github.com/UB-ES-F4-2026/backend/issues/148) i
+[ACQUISITION_COMPLETION.md](https://github.com/UB-ES-F4-2026/backend/blob/4a095a692117b2b363f3ca3c92cd05e91b037281/docs/backend/ACQUISITION_COMPLETION.md).
+La menció «Decisió pendent» de l’exportació de Trello no reflecteix aquesta decisió.
+
+| Criteri de Trello | Evidència |
+|---|---|
+| c1 · Accés des del panell, títol i subtítol | `pending-acquisitions.flow.ts` CA1 |
+| c2 · Llista dels dos tipus, imports i accions | `PendingAcquisitions.test.tsx`, `PendingAcquisitions.integration.test.tsx`; backend `test_acquisition_query_integration.py` comprova el filtratge |
+| c3 · Llista buida | `PendingAcquisitions.integration.test.tsx` i prova de compleció de l’última oportunitat a `CompleteAcquisition.test.tsx` |
+| c4 · Detall existent en modal de consulta i creu | `pending-acquisitions.flow.ts` CA2; integració dels dos tipus |
+| c5 · Compleció, reserves, inversions, llista i recompte | `complete-acquisition.flow.ts` c5–c6, integració HTTP i backend `test_acquisition_completion_integration.py` |
+| c6 · Avís d’èxit i continuïtat de la llista | `CompleteAcquisition.integration.test.tsx` i E2E c5–c6 |
+| c7 · Duplicats sense segon descompte | E2E c7 amb dues pestanyes i saldo real; integració 409 i unitàries de doble enviament |
+| c8 · Error sense canvis parcials | Integració d’error i reintent; backend comprova rollback de saldos i inversions |
+| c9 · Error de llista/detall i reintent | `PendingAcquisitions.integration.test.tsx` |
+| c10 · Accés restringit | E2E CA6 i integració 401/403. La llista denega l’accés sense avís; el panell manté el missatge explícit exigit per US07.0 c10 |
+| c11 · Tornada al panell | `pending-acquisitions.flow.ts` CA5 |
+| c12 · Desplaçament dins del detall | `PendingAcquisitions.test.tsx`; E2E CA2 comprova la consulta en mòbil i escriptori |
+
+La història inclou la infraestructura del panell de US07.0 necessària per accedir
+a adquisicions i tornar al resum. Les llistes de revisió i campanyes fallides
+continuen provisionals i corresponen a US07.1 i US07.4; no es donen per completades.

@@ -45,6 +45,8 @@ interface RealEstateDetailContentProps {
 
 export const RealEstateDetailContent = ({ opportunity, readOnly = false }: RealEstateDetailContentProps) => {
   const now = useNow();
+  const navigate = useNavigate();
+  const account = useAuthStore((state) => state.active_account);
   const [isContributionOpen, setContributionOpen] = useState(false);
   const refreshRealEstateOpportunity = useOpportunityStore((state) => state.refreshRealEstateOpportunity);
 
@@ -79,7 +81,10 @@ export const RealEstateDetailContent = ({ opportunity, readOnly = false }: RealE
         <OpportunityFundingCard
           opportunity={opportunity}
           now={now}
-          onInvest={readOnly ? undefined : () => setContributionOpen(true)}
+          onInvest={readOnly ? undefined : () => {
+            if (!account) { navigate("/login"); return; }
+            setContributionOpen(true);
+          }}
         />
         {/* Es munta en obrir-lo: cada obertura comença de zero i torna a llegir el saldo. */}
         {!readOnly && isContributionOpen && (
@@ -171,20 +176,9 @@ const RealEstateDetail = () => {
   const fetchRealEstateOpportunity = useOpportunityStore(
     (state) => state.fetchRealEstateOpportunity,
   );
-  const navigate = useNavigate();
-
-  const account = useAuthStore((state) => state.active_account);
-  const isAuthLoading = useAuthStore((state) => state.status);
-
   useEffect(() => {
     if (isValidRoute) void fetchRealEstateOpportunity(id);
   }, [fetchRealEstateOpportunity, isValidRoute, id]);
-
-  useEffect(() => {
-    if (isAuthLoading !== 'idle' && !account) {
-      navigate('/login');
-    }
-  }, [account]);
 
   if (!isValidRoute) {
     return (

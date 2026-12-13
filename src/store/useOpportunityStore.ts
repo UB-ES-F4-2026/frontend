@@ -35,7 +35,10 @@ export interface Opportunity {
 
 export interface OpportunityImage {
   url: string;
-  alt: string | null;
+  alt?: string | null;
+  id?: number;
+  content_type?: string;
+  position?: number;
 }
 
 export interface Promoter {
@@ -66,6 +69,7 @@ export interface RealEstate {
 }
 
 export interface RealEstateOpportunityGetResponse extends Opportunity {
+  images?: OpportunityImage[];
   // Estat editorial: només les publicades es poden guardar.
   status?: string;
   // null: l'oportunitat no té aportació mínima (backend: OpportunityDetailRead).
@@ -91,8 +95,9 @@ export interface Business {
 }
 
 // Resposta de GET /api/opportunities/{id} per a una oportunitat empresarial
-// (backend: BusinessOpportunityDetailRead). No porta galeria pròpia.
+// (backend: BusinessOpportunityDetailRead). La galeria arriba a la clau arrel images.
 export interface BusinessOpportunityGetResponse {
+  images?: OpportunityImage[];
   id: number;
   type: OpportunityType;
   status: string;
@@ -292,6 +297,9 @@ export interface PromoterOpportunity {
   created_at: string;
   // Les pendents de revisió encara no tenen detall públic.
   is_public: boolean;
+  // Si l'entitat encara la pot editar (US06.2): pendent de revisió o en finançament i sense
+  // aportacions vigents d'altres comptes. Les aportacions de la mateixa entitat no ho impedeixen.
+  can_manage: boolean;
 }
 
 export interface PromoterOpportunitiesSummary {

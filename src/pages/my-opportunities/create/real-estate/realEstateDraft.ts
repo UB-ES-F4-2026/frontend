@@ -5,6 +5,7 @@ import type {
   RealEstateIntendedUse,
   RealEstatePurpose,
 } from "../../../../store/useOpportunityStore";
+import type { EditableRealEstate } from "../../../../store/useOpportunityEditStore";
 import { formatDate } from "../../../opportunities/common/opportunityFormat";
 
 // Pas «Inmueble» (US06.1). Les regles copien RealEstateOpportunityCreate del backend, que les
@@ -141,6 +142,23 @@ const coordinate = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 5, ma
 export const formatSurface = (text: string) => {
   const surface = parseSurface(text);
   return "hundredths" in surface ? `${decimal.format(surface.hundredths / 100)} m²` : "—";
+};
+
+// Dades desades → camps del pas, amb el mateix format que si s'haguessin escrit (US06.2).
+// El backend envia els decimals com a text amb punt («1250.50»): el camp els mostra «1.250,5».
+export const realEstateDraftFrom = (data: EditableRealEstate): RealEstateDraft => {
+  const surface = parseSurface(String(data.surface_m2));
+  const hasLocation = data.public_latitude !== null && data.public_longitude !== null;
+  return {
+    purpose: data.purpose,
+    intended_use: data.intended_use,
+    asset_type: data.asset_type,
+    surface: "hundredths" in surface ? decimal.format(surface.hundredths / 100) : "",
+    housing_units: data.planned_housing_units === null ? "" : String(data.planned_housing_units),
+    works_end: data.estimated_works_end ?? "",
+    rental_start: data.estimated_rental_start ?? "",
+    location: hasLocation ? { latitude: Number(data.public_latitude), longitude: Number(data.public_longitude) } : null,
+  };
 };
 
 export const formatCoordinates = (location: ApproximateLocation) =>
