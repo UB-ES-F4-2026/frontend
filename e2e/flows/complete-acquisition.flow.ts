@@ -43,7 +43,7 @@ export async function checkAcquisitionCompletion(investor: Page, browser: Browse
       expect(response.status()).toBe(200);
       const summary = await response.json();
       expect(summary.activities.some((activity: { opportunity_id: number }) => activity.opportunity_id === opportunity.id)).toBe(false);
-      await expect(moderator.getByRole("link", { name: `Adquisiciones pendientes${summary.pending_acquisitions_count}`, exact: true })).toBeVisible();
+      await expect(moderator.getByRole("link", { name: new RegExp(`^Adquisiciones pendientes\\s*${summary.pending_acquisitions_count}$`) })).toBeVisible();
       // El saldo disponible propi no canvia; es consumeix la reserva de la inversió completada.
       await investor.reload();
       await expectWalletBalance(investor, 0, 0);
