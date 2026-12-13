@@ -55,7 +55,7 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | | c5 (catàleg buit) | — (el seed mai deixa el catàleg buit) | B `test_opportunities` | F `Opportunities` |
 | US02.3.1 Cerca per nom | CA01, CA02, CA03, CA05 (buit), CA06, CA07, CA11 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` · B `test_name_search` |
 | US02.3.2 Filtre per tipus | c1–c5 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` |
-| US02.2.1 Detall immobiliari | contingut, accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow` | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
+| US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow` | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
 | US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
 
 ## Saldo
@@ -128,9 +128,6 @@ issue o una decisió de producte sobre la targeta.
 | US02.3.1 | CA04: `%` i `_` es cerquen literalment | Es descarten com a puntuació |
 | US02.3.1 | CA08: «Limpiar búsqueda» | No hi ha cap control amb aquest text |
 | US02.3.1 | CA12: «Reintentar» conserva la cerca | Torna a demanar el catàleg sense filtres mentre el camp i el selector encara els mostren |
-| US02.2.1 | «Mapa no disponible» sense coordenades | Es dibuixa un mapa a 0,0 |
-| US02.2.1 | «Viviendas previstas» només per a residencial i mixt | Es mostra sempre, amb «0» quan no n'hi ha |
-| US02.2.1 | «Tipo de inmueble» | No es mostra |
 | US02.2.1 | «Oportunidad no disponible» | Un `404` es presenta com a error de càrrega amb «Reintentar» |
 | US05.2 | c3: capital compromès del resum | Just després d'enviar una oportunitat amb aportació inicial, el resum mostra 0,00 € i la targeta 5.000,00 € |
 | US05.2 | c7: missatge de llista buida | «Aún no has publicado ninguna oportunidad» apareix amb oportunitats pendents a la llista |

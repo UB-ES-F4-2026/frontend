@@ -12,7 +12,9 @@ const percent = new Intl.NumberFormat("es-ES", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
-const integer = new Intl.NumberFormat("es-ES");
+// `useGrouping: "always"`: l'es-ES per defecte no separa els milers de quatre xifres («2400»).
+const integer = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
+const surface = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2, useGrouping: "always" });
 const dateFormat = new Intl.DateTimeFormat("es-ES", {
   dateStyle: "long",
   timeZone: PLATFORM_TIME_ZONE,
@@ -33,6 +35,9 @@ export const formatCents = (cents: number) => eur.format(cents / 100);
 export const formatRatio = (ratio: number) => percent.format(ratio);
 
 export const formatInteger = (value: number) => integer.format(value);
+
+// «2.400 m²», amb dos decimals com a màxim. L'API envia la superfície com a text («950.50»).
+export const formatSurface = (squareMetres: number | string) => `${surface.format(Number(squareMetres))} m²`;
 
 export const formatDate = (iso: string) => {
   const date = new Date(iso);

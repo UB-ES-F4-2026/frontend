@@ -177,7 +177,9 @@ describe("Detalle inmobiliario: integración de página, store y API", () => {
     expect(fact("Finalidad")).toHaveTextContent("Adquisición y rehabilitación");
     expect(fact("Uso previsto")).toHaveTextContent("Alquiler");
     // `surface_m2` és un Decimal: arriba com a «950.50», no com a número.
-    expect(fact("Superficie")).toHaveTextContent("Superficie950,5 m²");
+    expect(fact("Superficie construida total")).toHaveTextContent("Superficie construida total950,5 m²");
+    expect(fact("Tipo de inmueble")).toHaveTextContent("Tipo de inmuebleResidencial");
+    expect(screen.getByText("Datos previstos tras las obras")).toBeInTheDocument();
     expect(fact("Viviendas previstas")).toHaveTextContent("Viviendas previstas12");
 
     // Les dates sense hora («2027-06-30») es mostren en el mateix dia a l'hora de la plataforma.
@@ -217,6 +219,29 @@ describe("Detalle inmobiliario: integración de página, store y API", () => {
     expect(within(promoter).getByText("Promociones Girona SL")).toBeInTheDocument();
     expect(within(promoter).queryByText("Años de experiencia")).not.toBeInTheDocument();
     expect(within(promoter).queryByText("Ubicación")).not.toBeInTheDocument();
+  });
+
+  it("un terreno sin coordenadas muestra «Mapa no disponible» y la ubicación, sin mapa ni viviendas previstas", async () => {
+    const detail = realEstateDetail();
+    fetchMock.mockResolvedValue(json({
+      ...detail,
+      location: "Bellver de Cerdanya, Lleida, España",
+      real_estate: {
+        ...detail.real_estate, purpose: "construction", intended_use: "sale", asset_type: "land",
+        surface_m2: "2400.00", planned_housing_units: null, estimated_rental_start: null,
+        public_latitude: null, public_longitude: null,
+      },
+    }));
+
+    page();
+
+    const location = within(await screen.findByRole("region", { name: "Ubicación aproximada" }));
+    expect(location.getByText("Mapa no disponible")).toBeInTheDocument();
+    expect(location.getByText("Bellver de Cerdanya, Lleida, España")).toBeInTheDocument();
+    expect(screen.queryByTitle("Mapa de la ubicación aproximada")).not.toBeInTheDocument();
+    expect(fact("Tipo de inmueble")).toHaveTextContent("Tipo de inmuebleTerreno");
+    expect(fact("Superficie de la parcela")).toHaveTextContent("Superficie de la parcela2.400 m²");
+    expect(screen.queryByText("Viviendas previstas")).not.toBeInTheDocument();
   });
 
   it("muestra el error de carga y «Reintentar» vuelve a pedir el detalle", async () => {

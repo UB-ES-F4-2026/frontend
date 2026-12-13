@@ -1,11 +1,12 @@
 const MAP_SPAN_DEGREES = 0.02;
 
 const LocationMap = ({ latitude, longitude }: { latitude: number | null; longitude: number | null }) => {
-  const numLat = Number(latitude);
-  const numLon = Number(longitude);
-  const hasCoordinates = !isNaN(numLat) && !isNaN(numLon);
+  // L'API envia els Decimal com a text i null si no hi ha punt públic. Number(null) és 0: sense
+  // descartar-lo abans, es dibuixaria un mapa a 0,0.
+  const numLat = latitude === null ? NaN : Number(latitude);
+  const numLon = longitude === null ? NaN : Number(longitude);
 
-  if (!hasCoordinates) {
+  if (Number.isNaN(numLat) || Number.isNaN(numLon)) {
     return (
       <div className="flex min-h-60 items-center justify-center rounded-medium border border-default-200 bg-default-50 min-[960px]:flex-[2]">
         <p className="rounded-full border border-default-200 bg-background px-4 py-2 text-small text-default-500">

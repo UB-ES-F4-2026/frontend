@@ -64,8 +64,10 @@ export interface RealEstate {
   purpose: RealEstatePurpose;
   intended_use: RealEstateIntendedUse;
   asset_type: RealEstateAssetType;
-  surface_m2: number;
-  planned_housing_units: number;
+  // Decimal del backend: arriba com a text («950.50»).
+  surface_m2: number | string;
+  // Només en residencial i mixt; null en la resta de tipus.
+  planned_housing_units: number | null;
   estimated_works_end: string | null;
   estimated_rental_start: string | null;
   public_latitude: number | null;

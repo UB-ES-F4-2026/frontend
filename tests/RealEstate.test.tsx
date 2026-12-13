@@ -446,8 +446,46 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
     const featuresSection = screen.getByRole("region", {
       name: "Características del inmueble",
     });
-    expect(within(featuresSection).getByText(/1\.?450 m²/)).toBeInTheDocument();
+    expect(within(featuresSection).getByText("1.450 m²")).toBeInTheDocument();
     expect(within(featuresSection).getByText("18")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["residential", "Residencial", "Superficie construida total", 18],
+    ["mixed", "Mixto", "Superficie construida total", 18],
+    ["commercial", "Comercial", "Superficie construida total", null],
+    ["industrial", "Industrial", "Superficie construida total", null],
+    ["land", "Terreno", "Superficie de la parcela", null],
+  ] as const)("con el tipo %s muestra «%s», «%s» y las viviendas previstas: %s", (asset_type, label, surfaceLabel, units) => {
+    opportunityState.realEstateOpportunity = buildRealEstateOpportunity({
+      real_estate: { ...buildRealEstateOpportunity().real_estate, asset_type, planned_housing_units: units },
+    });
+    renderRealEstateDetail();
+
+    const features = within(screen.getByRole("region", { name: "Características del inmueble" }));
+    expect(features.getAllByRole("term").map((term) => term.textContent)).toEqual(
+      units === null
+        ? ["Tipo de inmueble", surfaceLabel]
+        : ["Tipo de inmueble", surfaceLabel, "Viviendas previstas"],
+    );
+    expect(features.getAllByRole("definition").map((value) => value.textContent)).toEqual(
+      units === null ? [label, "1.450 m²"] : [label, "1.450 m²", "18"],
+    );
+  });
+
+  it.each([
+    ["acquisition", "Datos del inmueble actual"],
+    ["construction", "Datos previstos tras las obras"],
+    ["renovation", "Datos previstos tras las obras"],
+    ["acquisition_and_renovation", "Datos previstos tras las obras"],
+  ] as const)("con la finalidad %s indica «%s»", (purpose, note) => {
+    opportunityState.realEstateOpportunity = buildRealEstateOpportunity({
+      real_estate: { ...buildRealEstateOpportunity().real_estate, purpose },
+    });
+    renderRealEstateDetail();
+
+    const features = within(screen.getByRole("region", { name: "Características del inmueble" }));
+    expect(features.getByText(/^Datos /)).toHaveTextContent(note);
   });
 
   it("clasifica las fechas del proyecto en pasadas y futuras y omite los hitos opcionales nulos", () => {
@@ -502,8 +540,8 @@ describe("RealEstateDetail - Contenido del detalle inmobiliario e inversión", (
     opportunityState.realEstateOpportunity = buildRealEstateOpportunity({
       real_estate: {
         ...buildRealEstateOpportunity().real_estate,
-        public_latitude: Number.NaN,
-        public_longitude: Number.NaN,
+        public_latitude: null,
+        public_longitude: null,
       },
     });
 
