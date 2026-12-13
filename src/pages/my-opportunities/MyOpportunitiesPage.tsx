@@ -49,6 +49,7 @@ export default function MyOpportunitiesPage() {
   const data = useOpportunityStore((state) => state.myOpportunities);
   const promoterName = useOpportunityStore((state) => state.promoterName);
   const fetchMyOpportunities = useOpportunityStore((state) => state.fetchMyOpportunities);
+  const resetMyOpportunities = useOpportunityStore((state) => state.resetMyOpportunities);
   const resetCancel = useOpportunityEditStore((state) => state.resetCancel);
   const fetchBalance = useWalletStore((state) => state.fetchBalance);
 
@@ -65,10 +66,13 @@ export default function MyOpportunitiesPage() {
     announcementRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
   }, [announcementPublished]);
 
-  // Cada visita torna a consultar l'estat: els imports i els terminis canvien amb el temps.
+  // Cada visita torna a consultar l'estat: els imports i els terminis canvien amb el temps. En
+  // sortir o canviar de compte es descarten les dades, perquè el compte següent no les vegi.
   useEffect(() => {
-    if (accountId !== undefined) void fetchMyOpportunities(accountId);
-  }, [accountId, fetchMyOpportunities]);
+    if (accountId === undefined) return;
+    void fetchMyOpportunities(accountId);
+    return resetMyOpportunities;
+  }, [accountId, fetchMyOpportunities, resetMyOpportunities]);
 
   // En sortir de la pàgina, una cancel·lació que encara no ha respost ja no actualitza res.
   useEffect(() => resetCancel, [resetCancel]);

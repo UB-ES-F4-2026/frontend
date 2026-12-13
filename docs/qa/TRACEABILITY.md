@@ -88,7 +88,7 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | Història | Criteris | Funcional | Integració | Unitària |
 |---|---|---|---|---|
 | US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
-| US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` · B `test_promoter_opportunities` | F `MyOpportunities`, `Header` |
+| US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` (també el canvi de compte) · B `test_promoter_opportunities` | F `MyOpportunities`, `Header`, `useOpportunityStore` |
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
 | | c4, c9 | — (component compartit, provat al flux immobiliari) | F `CreateOpportunity.integration` | F `opportunityDraft`, `CreateOpportunity` |

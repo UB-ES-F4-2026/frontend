@@ -609,3 +609,39 @@ describe("useOpportunityStore: publicar una novetat (US06.3)", () => {
     expect(useOpportunityStore.getState()).toMatchObject({ publishStatus: "idle", publishDetails: "", publishFieldErrors: {} });
   });
 });
+
+describe("useOpportunityStore: descartar «Mis oportunidades» (US05.2)", () => {
+  const mine = {
+    summary: { committed_cents: 0, published_count: 0, in_funding_count: 0, pending_review_count: 0 },
+    opportunities: [],
+  };
+  const entities = [{ user_id: 2, legal_name: "Promociones Ejemplo SL" }];
+  const empty = { myOpportunitiesStatus: "idle", myOpportunitiesError: "", myOpportunities: null, promoterName: null };
+  const respondMine = (response: () => Promise<unknown>) =>
+    get.mockImplementation((path) => path === "/promotingentity" ? Promise.resolve(entities) : response());
+
+  it("resetMyOpportunities esborra la llista, el resum i el nom de l'entitat", async () => {
+    respondMine(() => Promise.resolve(mine));
+    await useOpportunityStore.getState().fetchMyOpportunities(2);
+    expect(useOpportunityStore.getState()).toMatchObject({ myOpportunities: mine, promoterName: "Promociones Ejemplo SL" });
+
+    useOpportunityStore.getState().resetMyOpportunities();
+
+    expect(useOpportunityStore.getState()).toMatchObject(empty);
+  });
+
+  it.each([
+    ["correcta", (settle: { resolve: (value: unknown) => void }) => settle.resolve(mine)],
+    ["d'error", (settle: { reject: (error: unknown) => void }) => settle.reject(new ApiError("HTTP Error 500", 500, null))],
+  ])("una resposta %s que arriba després de resetMyOpportunities es descarta", async (_, finish) => {
+    let settle!: { resolve: (value: unknown) => void; reject: (error: unknown) => void };
+    respondMine(() => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+    const stale = useOpportunityStore.getState().fetchMyOpportunities(2);
+    useOpportunityStore.getState().resetMyOpportunities();
+
+    finish(settle);
+    await stale;
+
+    expect(useOpportunityStore.getState()).toMatchObject(empty);
+  });
+});
