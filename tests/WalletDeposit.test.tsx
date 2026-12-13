@@ -117,7 +117,7 @@ beforeEach(() => {
 });
 
 describe("1. Accés a la pantalla d'ingrés", () => {
-  it("«Ingresar fondos» de «Mi saldo» obre la pantalla amb el camp, el mínim i l'avís de simulació", async () => {
+  it("«Ingresar fondos» de «Mi saldo» obre la pantalla amb el camp i el mínim, sense cap avís de simulació", async () => {
     const u = user();
     renderAt("/my-balance");
     await screen.findByText("250,00 €");
@@ -127,9 +127,7 @@ describe("1. Accés a la pantalla d'ingrés", () => {
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent("/my-balance/deposit");
     expect(amountField()).toHaveValue("");
     expect(amountField()).toHaveAccessibleDescription(eur("Importe mínimo: 0,50 €"));
-    expect(
-      screen.getByText("Entorno de simulación: no se realizará ningún cargo real. Usa una tarjeta de prueba de Stripe."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/simulación/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Volver a mi saldo" })).toHaveAttribute("href", "/my-balance");
     expect(continueButton()).toBeEnabled();
   });

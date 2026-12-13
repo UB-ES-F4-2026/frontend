@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 
 describe("1. Accés a la pantalla de retirada", () => {
-  it("«Retirar fondos» de «Mi saldo» obre la pantalla amb els tres camps, el saldo disponible i l'avís de simulació", async () => {
+  it("«Retirar fondos» de «Mi saldo» obre la pantalla amb els tres camps i el saldo disponible, sense cap avís de simulació", async () => {
     const u = user();
     renderAt("/my-balance");
     await screen.findByText("250,00 €");
@@ -111,7 +111,7 @@ describe("1. Accés a la pantalla de retirada", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Retirar fondos" })).toBeInTheDocument();
     expect(currentPath()).toHaveTextContent("/my-balance/withdraw");
     expect(screen.getByText("El importe se transferirá a la cuenta bancaria que indiques.")).toBeInTheDocument();
-    expect(screen.getByText("Entorno de simulación: no se realizará ninguna transferencia real.")).toBeInTheDocument();
+    expect(screen.queryByText(/simulación/i)).not.toBeInTheDocument();
 
     expect(await screen.findByRole("textbox", { name: /Importe a retirar \(€\)/ })).toHaveValue("");
     expect(ibanField()).toHaveValue("");
