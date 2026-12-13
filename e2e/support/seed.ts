@@ -43,6 +43,21 @@ export const PORTFOLIO = {
   rejected: "Proyecto Rechazado No Visible",
 } as const;
 
+// US08.1: repartir exigeix una oportunitat pròpia amb l'adquisició completada, i cap flux no la pot
+// publicar. Per això el flux de «Repartir fondos» escriu amb aquests comptes del seed: tres
+// conjunts idèntics, un per intent (1 execució + 2 reintents), que cap altre flux fa servir. A
+// `completed`, l'entitat hi té el 20 % i la inversora el 80 %; `pendingAcquisition` està
+// finançada, però l'adquisició no s'ha completat.
+export const DISTRIBUTION_SETS = [1, 2, 3].map((number) => ({
+  promoter: { email: `repartiments.promotora.${number}.e2e@fintech.com`, password: E2E_PASSWORD },
+  investor: { email: `repartiments.inversora.${number}.e2e@fintech.com`, password: E2E_PASSWORD },
+  completed: `Reparto E2E ${number}`,
+  pendingAcquisition: `Reparto E2E ${number} pendiente de adquisición`,
+}));
+// Saldos inicials de cada conjunt, en cèntims. Si l'entitat encara té el seu, cap intent l'ha fet servir.
+export const DISTRIBUTION_PROMOTER_WALLET = { available: 100_000, committed: 20_000 };
+export const DISTRIBUTION_INVESTOR_WALLET = { available: 0, committed: 80_000 };
+
 // Oportunitats on escriuen els fluxos; cada una pertany a un sol flux.
 export const MUTABLE = {
   realEstateCommitment: "Residencial Riera Alta",
