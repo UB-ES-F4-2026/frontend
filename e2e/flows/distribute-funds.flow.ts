@@ -29,6 +29,8 @@ type DistributionSet = (typeof DISTRIBUTION_SETS)[number];
 const card = (page: Page, title: string) => page.getByRole("article", { name: title, exact: true });
 const distributeButton = (page: Page, title: string) =>
   card(page, title).getByRole("button", { name: "Repartir fondos" });
+const history = (page: Page, title: string) =>
+  card(page, title).getByRole("region", { name: "Repartos", exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 const amountField = (page: Page) => dialog(page).getByRole("textbox", { name: "Importe a repartir" });
 const heading = (page: Page, name: string) => dialog(page).getByRole("heading", { name, exact: true });
@@ -68,7 +70,7 @@ async function withdrawFromBalance(page: Page, amount: string, holder: string) {
   await expect(page.getByRole("status").filter({ hasText: "Retirada realizada" })).toBeVisible();
 }
 
-// US08.1. Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
+// US08.1, i el c4 de la US08.2 (l'historial després de repartir). Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
 export const registerDistributeFundsFlow = () => {
   test.describe("Flujo de Repartir fondos (US08.1)", () => {
     test("la entidad promotora reparte 333,33 € entre sus dos inversores: cada uno recibe su parte una sola vez y solo la inversora recibe el aviso", async ({
@@ -179,7 +181,22 @@ export const registerDistributeFundsFlow = () => {
         expect(first).toEqual({ amount_cents: AMOUNT, idempotency_key: expect.stringMatching(UUID_V4) });
         expect(retry).toEqual(first);
 
-        await button(page, "Ver mi saldo").click();
+        await button(page, "Cerrar").click();
+        await expect(dialog(page)).toHaveCount(0);
+      });
+
+      await test.step("US08.2 c4 · El reparto nuevo aparece en el historial y en el total sin recargar, una sola vez", async () => {
+        const expectHistory = async () => {
+          await expect(history(page, set.completed).getByRole("cell")).toHaveText([/\d{4}, \d{2}:\d{2}$/, eur(AMOUNT)]);
+          await expect(history(page, set.completed).getByText("Total repartido")).toContainText(eur(AMOUNT));
+        };
+        await expectHistory();
+        await page.reload();
+        await expectHistory();
+      });
+
+      await test.step("US08.1 c5 · El saldo de la entidad baja una sola vez", async () => {
+        await openMyBalance(page);
         await expect(page).toHaveURL(/\/my-balance$/);
         await expectWalletBalance(page, AFTER_DISTRIBUTION, PROMOTER_WALLET.committed);
         await page.reload();

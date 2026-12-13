@@ -695,3 +695,23 @@ provoca deixant passar la primera petició fins al backend real i tallant-ne la
 resposta; el saldo de l'entitat i el de la inversora demostren que només s'ha
 repartit una vegada. Un error del backend (c9) no es pot provocar de veritat a
 l'entorn E2E: es prova a integració.
+
+## US08.2 · Historial de repartiments (#165)
+
+B és `test_distribution_history_integration.py` del backend (`feat/US08-2`). El
+flux funcional és `distribution-history.flow.ts`, de només lectura; el c4 és a
+`distribute-funds.flow.ts`, l'únic flux que pot repartir.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| c1 · Total repartit | c1: la suma dels tres repartiments del seed | F `DistributionHistory.test.tsx` |
+| c2 · Historial, del més recent al més antic | c2: tres files amb data i import | F `DistributionHistory.test.tsx` (data i hora de Madrid, dos repartiments iguals el mateix dia; «Ver todo» i «Ver menos» amb més de cinc), `useDistributionHistoryStore.test.ts` (ordre i respostes no vàlides) · B ordre |
+| c3 · Sense repartiments o sense l'adquisició completada | c3: la completada ho indica; la finançada no en mostra res | F `DistributionHistory.test.tsx` |
+| c4 · Actualització després de repartir | `distribute-funds.flow.ts`, US08.2 c4: sense recarregar i després de recarregar | F `DistributeFunds.integration.test.tsx` (repartiment fet i repartiment sense confirmar), `useDistributionHistoryStore.test.ts` (resposta obsoleta) |
+| c5 · Privadesa i protecció | c5: la resposta no porta dades d'inversors; `404` per a una altra entitat | F `useDistributionHistoryStore.test.ts` (canvi de sessió, dades esborrades), `DistributeFunds.integration.test.tsx` (`401`) · B privadesa i errors |
+| Tasca · Càrrega i error amb «Reintentar» | — (capa inferior) | F `DistributionHistory.test.tsx`, `DistributeFunds.integration.test.tsx` |
+
+Es mostra també l'hora, que el criteri no demana, perquè dos repartiments del
+mateix import i dia no semblin un duplicat. Per decisió del PO, amb més de cinc repartiments es
+mostren els cinc més recents i «Ver todo» desplega la resta a la mateixa targeta;
+el total els inclou sempre tots. El seed només en té tres: es prova a component.
