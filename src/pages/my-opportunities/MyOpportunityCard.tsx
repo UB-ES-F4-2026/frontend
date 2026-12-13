@@ -5,12 +5,13 @@ import Icon from "../opportunities/common/OpportunityIcon";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
 import { detailPath, formatShortDate, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { PRIMARY } from "./create/formStyles";
+import DistributionHistory from "./DistributionHistory";
 import { distributeButtonId, opportunityTitleId, publicationLabel } from "./myOpportunitiesFormat";
 
 // Una oportunitat de l'entitat: títol (enllaç al detall si és pública), tipus, data, estat,
 // progrés del finançament, nombre d'inversors i data límit (o la de l'adquisició, si s'ha completat).
 // Amb l'adquisició completada, «Repartir fondos» (US08.1); si encara és gestionable (US06.2),
-// «Editar» i «Cancelar oportunidad».
+// «Editar» i «Cancelar oportunidad». Amb l'adquisició completada, a sota, els repartiments fets (US08.2).
 interface MyOpportunityCardProps {
   opportunity: PromoterOpportunity;
   onPublishAnnouncement?: (opportunity: PromoterOpportunity) => void;
@@ -115,6 +116,8 @@ export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnno
           </div>
         )}
       </div>
+
+      {acquiredAt && <DistributionHistory opportunityId={opportunity.id} />}
     </article>
   );
 }

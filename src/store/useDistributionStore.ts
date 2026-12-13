@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { ApiError, fintechPost, notifySessionExpired, type RequestStatus } from "../service/api";
 import { getSessionRevision } from "./useAuthStore";
+import { useDistributionHistoryStore } from "./useDistributionHistoryStore";
 import { useWalletStore } from "./useWalletStore";
 
 // «Repartir fondos» (US08.1): l'entitat promotora reparteix un import entre els inversors d'una
@@ -146,6 +147,8 @@ export const useDistributionStore = create<DistributionState>((set, get) => ({
     const balance = wallet.applyBalance(result.wallet);
     // Resposta inesperada: el repartiment s'ha fet, però el saldo s'ha de tornar a llegir.
     if (!balance) void wallet.fetchBalance();
+    // L'historial de la targeta (US08.2) es torna a llegir perquè inclogui aquest repartiment.
+    useDistributionHistoryStore.getState().refreshHistory(opportunityId);
     set({ status: "success", error: null, details: "" });
     return {
       amount_cents: amountCents,

@@ -47,9 +47,7 @@ export const registerBalanceFlow = () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "Mi saldo" })
         ).toBeVisible();
-        await expect(
-          page.getByText("Entorno de simulación. Este saldo no representa dinero real.")
-        ).toBeVisible();
+        await expect(page.getByText(/simulación/i)).toHaveCount(0);
 
         const balanceResponse = await balanceResponsePromise;
         expect(balanceResponse.ok()).toBeTruthy();

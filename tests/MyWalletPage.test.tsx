@@ -28,12 +28,12 @@ beforeEach(() => {
 });
 
 describe("Mi saldo", () => {
-  it("mostra el títol i l’avís de simulació", async () => {
+  it("mostra el títol sense cap avís de simulació (#132)", async () => {
     get.mockResolvedValue(wallet(100));
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Mi saldo" })).toBeInTheDocument();
-    expect(screen.getByText("Entorno de simulación. Este saldo no representa dinero real.")).toBeInTheDocument();
     await screen.findByText("1,00 €");
+    expect(screen.queryByText(/simulación/i)).not.toBeInTheDocument();
   });
 
   it("mostra «Cargando saldo…» sense cap import mentre consulta", () => {

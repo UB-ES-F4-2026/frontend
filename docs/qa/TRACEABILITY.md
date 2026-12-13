@@ -360,7 +360,7 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 |---|---|---|---|---|
 | c1 | Sí | **Parcial** · `Header.test.tsx` › l’ofereix al client autenticat, fora del bloc ocult en mòbil, i nav… (+1) | **Parcial** · `PrivateRoutes.integration.test.tsx` › en recarregar /my-balance amb una cookie vàlida espera la sessió i … (+2) | **Parcial** · `balance.flow.ts` › 2. Navegar a 'Mi saldo' desde el Header (+1) |
 | c2 | Sí | **Parcial** · `App.test.tsx` › porta el visitant al login sense mostrar la pàgina (+1) | **Completa** · `PrivateRoutes.integration.test.tsx` › un visitant a %s acaba al login sense demanar cap dada privada (+2) | **Parcial** · `session.flow.ts` › TR05 c2 · Sin token o con un token inválido, las rutas protegidas r… |
-| c3 | Sí | **Completa** · `MyWalletPage.test.tsx` › mostra el títol i l’avís de simulació (+1) | **Completa** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … | **Completa** · `balance.flow.ts` › 2. Navegar a 'Mi saldo' desde el Header (+1) |
+| c3 | Sí | **Completa** · `MyWalletPage.test.tsx` › mostra el títol sense cap avís de simulació (#132) (+1) | **Completa** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … | **Completa** · `balance.flow.ts` › 2. Navegar a 'Mi saldo' desde el Header (+1) |
 | c4 | Sí | **Parcial** · `MyWalletPage.test.tsx` › amb saldo zero mostra l’import i el missatge específic (+1) | **Completa** · `test_wallet_balance.py` › test_user_without_wallet_gets_zero_without_creating_a_wallet (+2) | **Parcial** · `wallet-withdrawal.flow.ts` › US04.3 c2 · Con 0,00 € de saldo, «Retirar fondos» está desactivado … (+1) |
 | c5 | Sí | **Completa** · `MyWalletPage.test.tsx` › formata %i cèntims com «%s» dins del resum «Saldo disponible» (+1) | **Completa** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+1) | **Completa** · `my-investments.flow.ts` › US04.1 · «Mi saldo» muestra 1.234,56 € disponibles y 1.950,00 € com… |
 | c6 | Sí | **Completa** · `MyWalletPage.test.tsx` › mostra «Cargando saldo…» sense cap import mentre consulta (+2) | **Completa** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+2) | **Parcial** · `balance.flow.ts` › 2. Navegar a 'Mi saldo' desde el Header (+1) |
@@ -375,7 +375,7 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 
 | Criteri | Implementat | Unitària | Integració | Funcional |
 |---|---|---|---|---|
-| c1 | Sí | **Completa** · `WalletDeposit.test.tsx` › «Ingresar fondos» de «Mi saldo» obre la pantalla amb el camp, el mí… | **Parcial** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+1) | **Completa** · `wallet-deposit.flow.ts` › US04.2 c1 · En «Mi saldo», «Ingresar fondos» abre la pantalla con e… |
+| c1 | Sí | **Completa** · `WalletDeposit.test.tsx` › «Ingresar fondos» de «Mi saldo» obre la pantalla amb el camp i el mín… | **Parcial** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+1) | **Completa** · `wallet-deposit.flow.ts` › US04.2 c1 · En «Mi saldo», «Ingresar fondos» abre la pantalla con e… |
 | c2 | Sí | **Completa** · `WalletDeposit.test.tsx` › amb «%s» no passa al pagament i mostra «%s» sota el camp (+2) | **Parcial** · `WalletDeposit.integration.test.tsx` › prepara el pagament amb un sol POST, passa el client_secret a Strip… (+1) | **Completa** · `wallet-deposit.flow.ts` › US04.2 c2 · «Continuar al pago» rechaza un importe inferior a 0,50 … |
 | c3 | Sí | **Completa** · `WalletDeposit.test.tsx` › amb 100,00 € i la targeta 4242 torna a «Mi saldo» amb «Ingreso real… | **Completa** · `WalletDeposit.integration.test.tsx` › prepara el pagament amb un sol POST, passa el client_secret a Strip… (+2) | — |
 | c4 | Sí | **Completa** · `WalletDeposit.test.tsx` › amb la targeta 4000 0000 0000 0002 es queda al pagament amb el moti… (+1) | **Completa** · `WalletDeposit.integration.test.tsx` › una targeta rebutjada no fa cap petició al backend i deixa tornar-h… | — |
@@ -386,7 +386,7 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 
 | Criteri | Implementat | Unitària | Integració | Funcional |
 |---|---|---|---|---|
-| c1 | Sí | **Completa** · `WalletWithdrawal.test.tsx` › «Retirar fondos» de «Mi saldo» obre la pantalla amb els tres camps,… | **Parcial** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+1) | **Completa** · `wallet-withdrawal.flow.ts` › US04.3 c1 · Desde «Mi saldo», «Retirar fondos» abre la pantalla con… |
+| c1 | Sí | **Completa** · `WalletWithdrawal.test.tsx` › «Retirar fondos» de «Mi saldo» obre la pantalla amb els tres camps … | **Parcial** · `MyWallet.integration.test.tsx` › demana el saldo amb la cookie, no mostra cap import mentre carrega … (+1) | **Completa** · `wallet-withdrawal.flow.ts` › US04.3 c1 · Desde «Mi saldo», «Retirar fondos» abre la pantalla con… |
 | c2 | Sí | **Completa** · `MyWalletPage.test.tsx` › amb saldo zero desactiva «Retirar fondos» i n'explica el motiu (+1) | **Completa** · `MyWallet.integration.test.tsx` › un compte nou veu 0,00 € i no pot retirar | **Completa** · `wallet-withdrawal.flow.ts` › US04.3 c2 · Con 0,00 € de saldo, «Retirar fondos» está desactivado … |
 | c3 | Sí | **Completa** · `WalletWithdrawal.test.tsx` › «Retirar todo» omple l'import amb els 250,00 € disponibles | — | **Completa** · `wallet-withdrawal.flow.ts` › US04.3 c3 · «Retirar todo» rellena el importe con todo el saldo |
 | c4 | Sí | **Completa** · `WalletWithdrawal.test.tsx` › amb %s no passa a la confirmació i mostra l'error sota el camp (+2) | **Parcial** · `WalletWithdrawal.integration.test.tsx` › si el saldo ha baixat (409) ho indica, torna a llegir el saldo i co… (+2) | **Completa** · `wallet-withdrawal.flow.ts` › US04.3 c4 · Un importe superior al saldo, un IBAN no válido y un ti… |
@@ -695,3 +695,23 @@ provoca deixant passar la primera petició fins al backend real i tallant-ne la
 resposta; el saldo de l'entitat i el de la inversora demostren que només s'ha
 repartit una vegada. Un error del backend (c9) no es pot provocar de veritat a
 l'entorn E2E: es prova a integració.
+
+## US08.2 · Historial de repartiments (#165)
+
+B és `test_distribution_history_integration.py` del backend (`feat/US08-2`). El
+flux funcional és `distribution-history.flow.ts`, de només lectura; el c4 és a
+`distribute-funds.flow.ts`, l'únic flux que pot repartir.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| c1 · Total repartit | c1: la suma dels tres repartiments del seed | F `DistributionHistory.test.tsx` · B `test_every_distribution_with_its_date_and_amount_from_newest_to_oldest` |
+| c2 · Historial, del més recent al més antic | c2: tres files amb data i import | F `DistributionHistory.test.tsx` (data i hora de Madrid, dos repartiments iguals el mateix dia; «Ver todo» i «Ver menos» amb més de cinc), `useDistributionHistoryStore.test.ts` (ordre i respostes no vàlides) · B `test_every_distribution_with_its_date_and_amount_from_newest_to_oldest`, `test_each_opportunity_only_lists_its_own_distributions` |
+| c3 · Sense repartiments o sense l'adquisició completada | c3: la completada ho indica; la finançada no en mostra res. També a `distribute-funds.flow.ts`, abans de repartir | F `DistributionHistory.test.tsx` · B `test_no_distributions_is_an_empty_list_and_a_zero_total` |
+| c4 · Actualització després de repartir | `distribute-funds.flow.ts`, US08.2 c3 i c4: buit abans de repartir; després, una sola fila i el total amb l'import repartit, sense recarregar i després de recarregar | F `DistributeFunds.integration.test.tsx` (repartiment fet i repartiment sense confirmar), `useDistributionHistoryStore.test.ts` (resposta obsoleta) · B `test_a_new_distribution_is_listed_first_and_added_to_the_total`, `test_retries_and_rejected_distributions_are_not_listed` |
+| c5 · Privadesa i protecció | c5: la taula només té «Fecha y hora» i «Importe», i la resposta no porta dades d'inversors; `404` per a una altra entitat | F `useDistributionHistoryStore.test.ts` (canvi de sessió, dades esborrades), `DistributeFunds.integration.test.tsx` (`401`) · B `test_no_investor_identity_or_share_is_exposed`, `test_session_promoter_and_ownership` |
+| Tasca · Càrrega i error amb «Reintentar» | — (capa inferior) | F `DistributionHistory.test.tsx`, `DistributeFunds.integration.test.tsx` |
+
+Es mostra també l'hora, que el criteri no demana, perquè dos repartiments del
+mateix import i dia no semblin un duplicat. Per decisió del PO, amb més de cinc repartiments es
+mostren els cinc més recents i «Ver todo» desplega la resta a la mateixa targeta;
+el total els inclou sempre tots. El seed només en té tres: es prova a component.

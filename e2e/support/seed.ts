@@ -43,6 +43,16 @@ export const PORTFOLIO = {
   rejected: "Proyecto Rechazado No Visible",
 } as const;
 
+// US08.2: compte de només lectura amb dues adquisicions completades. El seed hi fa tres repartiments
+// a la immobiliària i cap a l'empresa.
+export const COMPLETED_ACQUISITIONS = {
+  promoter: { email: "adquisicions.promotora.e2e@fintech.com", password: E2E_PASSWORD },
+  distributed: "Adquisició completada E2E real_estate",
+  withoutDistributions: "Adquisició completada E2E equity",
+  // Del més recent al més antic.
+  distributionsCents: [120_000, 3_333, 10_000],
+} as const;
+
 // US08.1: repartir exigeix una oportunitat pròpia amb l'adquisició completada, i cap flux no la pot
 // publicar. Per això el flux de «Repartir fondos» escriu amb aquests comptes del seed: tres
 // conjunts idèntics, un per intent (1 execució + 2 reintents), que cap altre flux fa servir. A

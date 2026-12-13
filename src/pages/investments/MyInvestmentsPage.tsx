@@ -41,7 +41,6 @@ export default function MyInvestmentsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Mis inversiones</h1>
           <p className="mt-2 text-muted">Consulta tus inversiones y los importes que has recibido de cada una.</p>
-          <p className="mt-1 text-sm text-muted">Entorno de simulación. Estos importes no representan dinero real.</p>
         </div>
 
         {retired && (

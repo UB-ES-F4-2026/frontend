@@ -48,9 +48,7 @@ export const registerMyInvestmentsFlow = () => {
 
         await expect(page).toHaveURL(/\/my-investments$/);
         await expect(page.getByRole("heading", { level: 1, name: "Mis inversiones" })).toBeVisible();
-        await expect(
-          page.getByText("Entorno de simulación. Estos importes no representan dinero real."),
-        ).toBeVisible();
+        await expect(page.getByText(/simulación/i)).toHaveCount(0);
       });
 
       await test.step("US05.1 c2 · El resumen muestra «Total comprometido», «Inversiones» y «En financiación», y el total coincide con el saldo comprometido", async () => {

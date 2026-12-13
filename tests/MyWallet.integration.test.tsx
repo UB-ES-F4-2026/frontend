@@ -79,7 +79,7 @@ describe("Mi saldo: GET /api/me/wallet", () => {
     expect(screen.queryByText("Cargando saldo…")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Retirar fondos" })).toHaveAttribute("href", "/my-balance/withdraw");
     expect(screen.getByRole("link", { name: "Ingresar fondos" })).toHaveAttribute("href", "/my-balance/deposit");
-    expect(screen.getByText("Entorno de simulación. Este saldo no representa dinero real.")).toBeInTheDocument();
+    expect(screen.queryByText(/simulación/i)).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
