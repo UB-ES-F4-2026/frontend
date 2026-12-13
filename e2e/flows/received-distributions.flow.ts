@@ -106,7 +106,7 @@ export const registerReceivedDistributionsFlow = () => {
         await expect(page.getByRole("region", { name: "Repartos recibidos", exact: true })).toHaveCount(0);
         await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
         await openMyBalance(page);
-        await expectWalletBalance(page, 0, 500_000);
+        await expectWalletBalance(page, 300_000, 500_000);
       });
     });
   });
