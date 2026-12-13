@@ -131,7 +131,6 @@ export const registerSavedOpportunitiesFlow = () => {
           await page.getByRole("option", { name: "Todos", exact: true }).click();
         });
       });
-      const unavailable: string[] = [];
       await test.step("US02.4 c7 · Les finançades, vençudes i tancades continuen visibles amb el seu estat", async () => {
         for (const [title, status] of [
           [PORTFOLIO.funded, "Financiación completada"],
@@ -143,13 +142,25 @@ export const registerSavedOpportunitiesFlow = () => {
           await expect(page.getByText(status, { exact: true })).toBeVisible();
           await expect(bookmark(page, title)).toHaveAttribute("aria-pressed", "true");
           await detailResponse(page, () => catalogCard(page, title).click());
-          unavailable.push(page.url());
           await expect(page.getByText(status, { exact: true })).toBeVisible();
           await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: "Quiero invertir", exact: true })).toBeDisabled();
           await openSaved(page);
         }
       });
+    });
+
+    test("eliminar oportunitats no disponibles d’una llista pròpia", async ({ page }) => {
+      // Preparació pròpia: no es reutilitza cap resultat del test de filtres.
+      const unavailable: string[] = [];
+      await loginThroughUi(page, SEEDED_INVESTOR);
+      await openSaved(page);
+      for (const title of [PORTFOLIO.funded, PORTFOLIO.expired]) {
+        await searchCatalog(page, title);
+        await detailResponse(page, () => catalogCard(page, title).click());
+        unavailable.push(page.url());
+        await openSaved(page);
+      }
       await test.step("US02.4 c7 · Es poden eliminar de la llista pròpia tot i no admetre aportacions", async () => {
         await logoutThroughUi(page);
         await loginThroughUi(page, await createAccount(page, "saved-closed"));
