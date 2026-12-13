@@ -141,6 +141,7 @@ beforeEach(() => {
     if (url === "/me/opportunities") return LIST;
     if (url === "/promotingentity") return [{ user_id: 2, legal_name: "Inversiones Mediterrània, S.L." }];
     if (url === "/me/wallet") return balances.length > 1 ? balances.shift() : balances[0];
+    if (url === `/me/opportunities/${POBLENOU.id}/distributions`) return [];
     throw new Error(`Petició inesperada: ${url}`);
   });
 });
