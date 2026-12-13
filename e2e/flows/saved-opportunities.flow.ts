@@ -9,6 +9,8 @@ const empty = (page: Page) => page.getByRole("heading", { name: "Todavía no has
 const openSaved = (page: Page) => openMySpaceSection(page, "Oportunidades guardadas");
 
 async function toggle(page: Page, title: string, saved: boolean) {
+  // Després d'un goto, el marcador pot aparèixer abans que s'hagi recuperat la sessió.
+  await expect(mainNav(page).getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
   const response = page.waitForResponse((res) =>
     /\/api\/opportunities\/\d+\/saved$/.test(res.url()) &&
     res.request().method() === (saved ? "PUT" : "DELETE"),
