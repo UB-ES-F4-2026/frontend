@@ -5,11 +5,13 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { NOTIFICATION_NOT_FOUND, useNotificationStore } from "../../store/useNotificationStore";
 import Icon from "../opportunities/common/OpportunityIcon";
 import { formatShortDate } from "../opportunities/common/opportunityStatus";
+import ReceivedAmount from "./ReceivedAmount";
 
 // Un identificador que no és un enter positiu no pot existir: no cal preguntar-ho al backend.
 const parseId = (value: string | undefined) => (value && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null);
 
-// La novetat completa. Obrir-la la deixa llegida; es pot tornar a obrir tantes vegades com calgui.
+// La novetat completa o l'import rebut d'un repartiment, amb l'oportunitat. Obrir-la la deixa
+// llegida; es pot tornar a obrir tantes vegades com calgui.
 export default function NotificationDetail() {
   const id = parseId(useParams().id);
   const accountId = useAuthStore((state) => state.active_account?.id);
@@ -74,11 +76,11 @@ export default function NotificationDetail() {
           <Card className="gap-0 overflow-hidden border border-border p-0 shadow-none">
             <header className="flex gap-4 border-b border-border px-5 py-5 sm:px-6">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 text-brand">
-                <Icon name="mailOpen" size={20} />
+                <Icon name={notification.type === "distribution" ? "wallet" : "mailOpen"} size={20} />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <h2 id="notification-title" className="text-xl font-semibold text-foreground wrap-break-word sm:text-2xl">
-                  {notification.title}
+                  {notification.type === "distribution" ? "Reparto recibido" : notification.title}
                 </h2>
                 <p className="font-medium text-foreground wrap-break-word">{notification.opportunity_title}</p>
                 <p className="text-sm text-muted">
@@ -86,10 +88,16 @@ export default function NotificationDetail() {
                 </p>
               </div>
             </header>
-            {/* El missatge pot tenir salts de línia: es conserven. */}
-            <p className="px-5 py-5 leading-relaxed whitespace-pre-line text-foreground wrap-break-word sm:px-6">
-              {notification.message}
-            </p>
+            {notification.type === "distribution" ? (
+              <p className="px-5 py-5 leading-relaxed text-foreground sm:px-6">
+                <ReceivedAmount cents={notification.amount_cents} />
+              </p>
+            ) : (
+              // El missatge pot tenir salts de línia: es conserven.
+              <p className="px-5 py-5 leading-relaxed whitespace-pre-line text-foreground wrap-break-word sm:px-6">
+                {notification.message}
+              </p>
+            )}
           </Card>
         </article>
       )}

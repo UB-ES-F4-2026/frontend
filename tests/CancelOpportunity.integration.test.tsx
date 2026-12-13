@@ -47,6 +47,7 @@ const card = (overrides: Partial<PromoterOpportunity> & Pick<PromoterOpportunity
   type: "real_estate", funding_status: "in_funding", target_amount_cents: 100_000_000,
   committed_cents: 0, investors_count: 0, deadline: "2027-01-31T22:59:00Z",
   date_published: "2026-11-26T09:00:00Z", created_at: "2026-11-26T09:00:00Z", is_public: true, can_manage: false, can_publish_announcements: false,
+  acquisition_completed_at: null, can_distribute: false,
   ...overrides,
 });
 // La del mockup: només hi ha l'aportació inicial de l'entitat (10.000,00 €), per això és gestionable.

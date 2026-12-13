@@ -40,6 +40,9 @@ reintentat després d'una execució parcial (la CI reintenta dues vegades).
   (`createAccount`, amb un correu únic) i s'ingressa exactament el saldo del
   criteri (`creditWallet`).
 - Els comptes del seed (`e2e/support/seed.ts`) són de **només lectura**.
+  Excepció: el flux de «Repartir fondos» (US08.1) necessita una oportunitat
+  pròpia amb l'adquisició completada, que cap flux no pot crear; escriu amb
+  un dels tres conjunts `DISTRIBUTION_SETS`, un per intent.
 - Cada flux que compromet diners té la seva oportunitat sembrada. Les que
   s'esgoten en finançar-se tenen tres bessones, una per intent.
 - Cap flux afirma un total que un altre pugui canviar (nombre d'oportunitats

@@ -39,6 +39,8 @@ const opportunity = (overrides: Partial<PromoterOpportunity>): PromoterOpportuni
   can_publish_announcements: true,
 
   can_manage: false,
+  acquisition_completed_at: null,
+  can_distribute: false,
   ...overrides,
 });
 
