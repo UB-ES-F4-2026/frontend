@@ -40,6 +40,21 @@ export const formatShortDate = (iso: string) => {
   return Number.isNaN(date.getTime()) ? "—" : shortDate.format(date);
 };
 
+// «1 dic 2026, 17:30», també en l'hora de la plataforma.
+const shortDateTime = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Madrid",
+});
+
+export const formatShortDateTime = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "—" : shortDateTime.format(date);
+};
+
 export const detailPath = (opportunity: { id: number; type: OpportunityType }) =>
   opportunity.type === "real_estate"
     ? `/opportunities/real-estate/${opportunity.id}`
