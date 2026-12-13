@@ -36,6 +36,7 @@ const requests = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method
 const DISTRIBUTE = "POST /api/opportunities/34/distributions";
 const LIST = "GET /api/me/opportunities";
 const WALLET = "GET /api/me/wallet";
+const HISTORY = "GET /api/me/opportunities/34/distributions";
 const count = (request: string) => requests().filter((made) => made === request).length;
 // Cossos JSON enviats al backend, en ordre.
 const sentBodies = () => fetchMock.mock.calls
@@ -73,6 +74,7 @@ const conflict = (code: string, detail: string) => reply({ detail, code }, 409);
 const COMMON = {
   "GET /api/auth/me": reply(promoter),
   "GET /api/promotingentity": reply([{ user_id: 2, legal_name: "Inversiones Mediterrània, S.L." }]),
+  [HISTORY]: reply([]),
 };
 
 beforeEach(() => {
@@ -283,5 +285,96 @@ describe("Repartir fons: POST /api/opportunities/{id}/distributions amb la sessi
     expect(await screen.findByRole("heading", { level: 1, name: "Iniciar sesión" })).toBeInTheDocument();
     expect(screen.queryByText(DISTRIBUTION_ERRORS.failed)).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+// Historial de repartiments (US08.2): GET /api/me/opportunities/{id}/distributions.
+describe("Historial de repartiments a «Mis oportunidades»", () => {
+  const OLD = { id: 11, opportunity_id: 34, amount_cents: 930_000, created_at: "2026-11-03T09:00:00Z" };
+  const history = () => screen.findByRole("region", { name: "Repartos" }).then((region) => within(region));
+  const closeDialog = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(dialog().getByRole("button", { name }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  };
+
+  it("després de repartir, l'historial i el total inclouen el repartiment sense tornar a llegir la llista", async () => {
+    const reread = deferred();
+    serve({
+      ...COMMON,
+      [LIST]: reply(listWith(POBLENOU)),
+      [HISTORY]: inOrder(reply([OLD]), reread.handler),
+      [DISTRIBUTE]: reply(RESULT, 201),
+      [WALLET]: reply(wallet(2_500_000)),
+    });
+    const user = renderApp();
+    expect(await (await history()).findByText("3 nov 2026, 10:00")).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[requests().indexOf(HISTORY)];
+    expect(init?.credentials).toBe("include");
+
+    await openSummary(user);
+    await user.click(confirmButton());
+    await dialog().findByRole("heading", { name: "Reparto realizado correctamente." });
+    await closeDialog(user, "Cerrar");
+
+    // Mentre es torna a llegir, el total anterior ja no es mostra.
+    expect((await history()).getByText("Cargando repartos…")).toBeInTheDocument();
+    expect((await history()).queryByText(/Total repartido/)).not.toBeInTheDocument();
+    await reread.resolve(json([RESULT.distribution, OLD]));
+
+    const rows = (await history()).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("13 dic 2026, 17:00");
+    expect((await history()).getByText(/Total repartido/)).toHaveTextContent("18.600,00 €");
+    expect(count(HISTORY)).toBe(2);
+    expect(count(LIST)).toBe(1);
+  });
+
+  it("si no es pot confirmar el repartiment, en tancar l'historial mostra si s'ha fet", async () => {
+    fakeRetryWaits();
+    serve({
+      ...COMMON,
+      [LIST]: reply(listWith(POBLENOU)),
+      [HISTORY]: inOrder(reply([]), reply([RESULT.distribution])),
+      [DISTRIBUTE]: lost,
+      [WALLET]: reply(wallet(2_500_000)),
+    });
+    const user = renderApp();
+    expect(await (await history()).findByText("Aún no has hecho ningún reparto.")).toBeInTheDocument();
+
+    await openSummary(user);
+    await user.click(confirmButton());
+    await skipRetryWaits();
+    await dialog().findByRole("alert");
+    await closeDialog(user, "Cerrar diálogo");
+
+    expect(await screen.findByText("13 dic 2026, 17:00")).toBeInTheDocument();
+    expect((await history()).getByText(/Total repartido/)).toHaveTextContent("9.300,00 €");
+  });
+
+  it("un error de l'historial no afecta la targeta i «Reintentar» el recupera", async () => {
+    serve({
+      ...COMMON,
+      [LIST]: reply(listWith(POBLENOU)),
+      [HISTORY]: inOrder(reply({ detail: "Internal Server Error" }, 500), reply([OLD])),
+    });
+    const user = renderApp();
+
+    expect(await (await history()).findByRole("alert")).toHaveTextContent("No se han podido cargar los repartos.");
+    expect(screen.getByRole("button", { name: "Repartir fondos" })).toBeEnabled();
+    await user.click((await history()).getByRole("button", { name: "Reintentar" }));
+
+    expect(await (await history()).findByText("3 nov 2026, 10:00")).toBeInTheDocument();
+    expect(count(LIST)).toBe(1);
+  });
+
+  it("si la sessió ha caducat (401), porta al login", async () => {
+    serve({
+      ...COMMON,
+      [LIST]: reply(listWith(POBLENOU)),
+      [HISTORY]: reply({ detail: "Invalid or missing session" }, 401),
+    });
+    renderApp();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Iniciar sesión" })).toBeInTheDocument();
   });
 });

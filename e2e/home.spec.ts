@@ -27,6 +27,7 @@ import { registerPendingAcquisitionsFlow } from "./flows/pending-acquisitions.fl
 import { registerCommitmentRetirementFlow } from "./flows/commitment-retirement.flow";
 import { registerPublishAnnouncementFlow } from "./flows/publish-announcement.flow";
 import { registerDistributeFundsFlow } from "./flows/distribute-funds.flow";
+import { registerDistributionHistoryFlow } from "./flows/distribution-history.flow";
 
 // Cada flux és independent: registra els seus usuaris, ingressa el saldo que necessita i només
 // escriu a la seva oportunitat sembrada. L'ordre d'aquesta llista no importa, i cada flux es
@@ -68,6 +69,7 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerMyInvestmentsFlow();
   registerPublishAnnouncementFlow();
   registerDistributeFundsFlow();
+  registerDistributionHistoryFlow();
 
   registerPendingAcquisitionsFlow();
 });
