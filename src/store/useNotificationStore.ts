@@ -1,28 +1,40 @@
 import { create } from "zustand";
 import { ApiError, fintechGet, type RequestStatus } from "../service/api";
 
-// Una novetat rebuda, tal com surt a la llista (backend: NotificationRead).
-export interface NotificationItem {
+// Camps comuns a les novetats i als repartiments (backend: NotificationRead i NotificationDetailRead).
+interface NotificationBase {
   id: number;
   opportunity_id: number;
   opportunity_title: string;
-  title: string;
-  // Una sola línia de fins a 140 caràcters, acabada en «…» si el missatge és més llarg.
-  preview: string;
+  // Data de publicació de la novetat o del repartiment.
   published_at: string;
   is_read: boolean;
 }
 
-// La novetat completa (backend: NotificationDetailRead). El missatge pot tenir salts de línia.
-export interface NotificationDetail {
-  id: number;
-  opportunity_id: number;
-  opportunity_title: string;
+// Un repartiment rebut (US08.1), igual a la llista i al detall. El backend no hi posa cap text,
+// només l'import que ha rebut l'usuari: la pàgina el redacta.
+export interface DistributionNotification extends NotificationBase {
+  type: "distribution";
+  amount_cents: number;
+}
+
+// Una novetat rebuda, tal com surt a la llista.
+export interface AnnouncementItem extends NotificationBase {
+  type: "announcement";
+  title: string;
+  // Una sola línia de fins a 140 caràcters, acabada en «…» si el missatge és més llarg.
+  preview: string;
+}
+
+// La novetat completa. El missatge pot tenir salts de línia.
+export interface AnnouncementDetail extends NotificationBase {
+  type: "announcement";
   title: string;
   message: string;
-  published_at: string;
-  is_read: boolean;
 }
+
+export type NotificationItem = AnnouncementItem | DistributionNotification;
+export type NotificationDetail = AnnouncementDetail | DistributionNotification;
 
 export const NOTIFICATIONS_ERROR = "No se han podido cargar tus notificaciones.";
 export const NOTIFICATION_ERROR = "No se ha podido cargar la notificación.";
@@ -35,32 +47,49 @@ const isRecord = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 const isText = (value: unknown): value is string => typeof value === "string";
+// El backend no desa les parts de 0 cèntims: tot repartiment rebut és d'un import positiu.
+const isAmount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
+
+const NOTIFICATION_TYPES: readonly string[] = ["announcement", "distribution"];
+// Un tipus de notificació que aquesta versió encara no sap mostrar.
+const isUnknownType = (data: unknown) => isRecord(data) && isText(data.type) && !NOTIFICATION_TYPES.includes(data.type);
 
 // Camps comuns de la llista i del detall; null si en falta algun o no té el tipus esperat.
-const parseCommon = (data: Fields) => {
-  const { id, opportunity_id, opportunity_title, title, published_at, is_read } = data;
-  if (!isId(id) || !isId(opportunity_id) || !isText(opportunity_title) || !isText(title)) return null;
+const parseCommon = (data: Fields): NotificationBase | null => {
+  const { id, opportunity_id, opportunity_title, published_at, is_read } = data;
+  if (!isId(id) || !isId(opportunity_id) || !isText(opportunity_title)) return null;
   if (!isText(published_at) || typeof is_read !== "boolean") return null;
-  return { id, opportunity_id, opportunity_title, title, published_at, is_read };
+  return { id, opportunity_id, opportunity_title, published_at, is_read };
 };
+
+// En un repartiment, `title`, `preview` i `message` són nuls: no es fan servir.
+const parseDistribution = (data: Fields, common: NotificationBase): DistributionNotification | null =>
+  isAmount(data.amount_cents) ? { ...common, type: "distribution", amount_cents: data.amount_cents } : null;
 
 const parseItem = (data: unknown): NotificationItem | null => {
-  if (!isRecord(data) || !isText(data.preview)) return null;
+  if (!isRecord(data)) return null;
   const common = parseCommon(data);
-  return common && { ...common, preview: data.preview };
+  if (!common) return null;
+  if (data.type === "distribution") return parseDistribution(data, common);
+  if (data.type !== "announcement" || !isText(data.title) || !isText(data.preview)) return null;
+  return { ...common, type: "announcement", title: data.title, preview: data.preview };
 };
 
-// `unread_count` no es fa servir: la història no demana cap indicador.
+// `unread_count` no es fa servir: la història no demana cap indicador. Una notificació d'un tipus
+// desconegut no es mostra, però tampoc impedeix veure la resta de la llista.
 const parseList = (data: unknown): NotificationItem[] | null => {
   if (!isRecord(data) || !Array.isArray(data.notifications)) return null;
-  const items = data.notifications.map(parseItem);
+  const items = data.notifications.filter((item) => !isUnknownType(item)).map(parseItem);
   return items.every((item) => item !== null) ? items : null;
 };
 
 const parseDetail = (data: unknown): NotificationDetail | null => {
-  if (!isRecord(data) || !isText(data.message)) return null;
+  if (!isRecord(data)) return null;
   const common = parseCommon(data);
-  return common && { ...common, message: data.message };
+  if (!common) return null;
+  if (data.type === "distribution") return parseDistribution(data, common);
+  if (data.type !== "announcement" || !isText(data.title) || !isText(data.message)) return null;
+  return { ...common, type: "announcement", title: data.title, message: data.message };
 };
 
 // "" amb la sessió caducada: SessionManager ja porta al login.

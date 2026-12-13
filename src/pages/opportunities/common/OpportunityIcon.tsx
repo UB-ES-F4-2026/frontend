@@ -33,6 +33,9 @@ export const ICONS = {
   // Repartiment de fons (US08.1): un node que es divideix en tres.
   distribute:
     "M14 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM14 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM20 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM12 7v10M12 11l-5 6M12 11l5 6",
+  // Repartiment rebut: el moneder de «Mi saldo», on s'abona l'import.
+  wallet:
+    "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4",
   download: "M12 3v13m-6-6 6 6 6-6M5 21h14",
 } as const;
 

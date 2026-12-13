@@ -664,11 +664,12 @@ propis intents. No afirmen totals globals ni imports que altres inversors puguin
 canviar. Per c10 es comparen les dades i condicions de l’oportunitat; els saldos
 i el rollback de publicació continuen coberts pel backend i la integració HTTP.
 
-## US08.1 · Repartir fons (#163)
+## US08.1 · Repartir fons (#163 i #164)
 
-Criteris de la història que cobreix la tasca de frontend. B és
-`test_distributions_integration.py` del backend (`feat/US08-1`). El flux
-funcional s'afegirà en una tasca posterior.
+Criteris de la història que cobreixen les tasques de frontend #163 (repartir) i
+#164 (notificar). B és `test_distributions_integration.py` del backend
+(`feat/US08-1`) i, a c6, `test_distribution_notifications_integration.py`. El
+flux funcional s'afegirà en una tasca posterior.
 
 | Criteri | Funcional | Integració i unitàries |
 |---|---|---|
@@ -678,7 +679,7 @@ funcional s'afegirà en una tasca posterior.
 | c4 · Resum i «Volver» amb l'import | Pendent | F `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` |
 | c5 · Repartiment, avís i saldo actualitzat | Pendent | F `useDistributionStore.test.ts` (cèntims i saldo de la resposta), `DistributeFunds.integration.test.tsx` (payload, avís i «Mi saldo») · B `test_amount_leaves_the_promoter_and_reaches_every_investor`, `test_leftover_cents_and_zero_shares`, `test_tie_favours_the_oldest_investment_not_the_lowest_user_id` |
 | c5 · Un sol repartiment amb diversos clics | Pendent | F `useDistributionStore.test.ts`, `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (doble clic i Escape: una petició) · B `test_simultaneous_requests_with_the_same_key_distribute_once` |
-| c6 · Notificació als inversors | — | Fora d'abast d'aquesta tasca: backend #177 |
+| c6 · Notificació als inversors | Pendent | F `useNotificationStore.test.ts` (llista mixta, detall, import positiu, tipus desconegut i lectura d'un repartiment), `Notifications.test.tsx` (fila amb l'oportunitat, la data i l'import; negreta i «Sin leer.»; detall i tornada amb el repartiment llegit), `Notifications.integration.test.tsx` (llista mixta, obrir el repartiment i tornar-lo a veure llegit) · B `test_each_investor_is_notified_once_with_their_own_share`, `test_zero_cent_shares_are_not_notified`, `test_retry_with_the_same_key_does_not_notify_again`, `test_news_and_distributions_share_one_list_from_newest_to_oldest`, `test_opening_it_returns_the_amount_and_marks_only_that_one_as_read`, `test_another_account_cannot_open_it`, `test_rejected_and_failed_distributions_notify_nobody` |
 | c7 · Protecció | Pendent | F `useDistributionStore.test.ts` (`403`, `404`, `409` sense adquisició), `DistributeFunds.integration.test.tsx` (`409`: error genèric i la llista es torna a llegir; `401` porta al login) · B `test_session_promoter_and_ownership`, `test_funded_but_not_completed_is_a_conflict` |
 | c8 · Saldo insuficient en confirmar | Pendent | F `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (`409`: missatge, saldo actualitzat i error al camp en tornar) · B `test_balance_must_cover_the_whole_amount_even_if_part_comes_back` |
 | c9 · Error en repartir | Pendent | F `useDistributionStore.test.ts` (un 4xx o un 500 no es reintenta; sense resposta, és a dir xarxa, 502, 503 o 504, reintents amb la mateixa clau), `DistributeFunds.test.tsx`, `DistributeFunds.integration.test.tsx` (resposta perduda i reintent manual, amb l'avís que no se sap si s'ha repartit) · B `test_failed_commit_leaves_no_trace_and_the_same_key_can_be_retried` |
@@ -689,4 +690,6 @@ El flux funcional ha d'incloure el recorregut amb teclat: en prémer Enter al
 camp, el navegador envia el formulari amb un clic sintètic que react-aria tracta
 com a virtual, i jsdom no reprodueix com el modal recol·loca el focus. També ha
 de cobrir una resposta perduda: el reintent automàtic amb la mateixa clau mostra
-el repartiment fet i no torna a moure el saldo.
+el repartiment fet i no torna a moure el saldo. Per a c6, després de repartir,
+el flux entra com a inversor, veu l'avís amb la seva part a «Notificaciones» i
+l'obre; l'entitat que reparteix no en rep cap.
