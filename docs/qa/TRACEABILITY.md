@@ -704,11 +704,11 @@ flux funcional és `distribution-history.flow.ts`, de només lectura; el c4 és 
 
 | Criteri | Funcional | Integració i unitàries |
 |---|---|---|
-| c1 · Total repartit | c1: la suma dels tres repartiments del seed | F `DistributionHistory.test.tsx` |
-| c2 · Historial, del més recent al més antic | c2: tres files amb data i import | F `DistributionHistory.test.tsx` (data i hora de Madrid, dos repartiments iguals el mateix dia; «Ver todo» i «Ver menos» amb més de cinc), `useDistributionHistoryStore.test.ts` (ordre i respostes no vàlides) · B ordre |
-| c3 · Sense repartiments o sense l'adquisició completada | c3: la completada ho indica; la finançada no en mostra res | F `DistributionHistory.test.tsx` |
-| c4 · Actualització després de repartir | `distribute-funds.flow.ts`, US08.2 c4: sense recarregar i després de recarregar | F `DistributeFunds.integration.test.tsx` (repartiment fet i repartiment sense confirmar), `useDistributionHistoryStore.test.ts` (resposta obsoleta) |
-| c5 · Privadesa i protecció | c5: la resposta no porta dades d'inversors; `404` per a una altra entitat | F `useDistributionHistoryStore.test.ts` (canvi de sessió, dades esborrades), `DistributeFunds.integration.test.tsx` (`401`) · B privadesa i errors |
+| c1 · Total repartit | c1: la suma dels tres repartiments del seed | F `DistributionHistory.test.tsx` · B `test_every_distribution_with_its_date_and_amount_from_newest_to_oldest` |
+| c2 · Historial, del més recent al més antic | c2: tres files amb data i import | F `DistributionHistory.test.tsx` (data i hora de Madrid, dos repartiments iguals el mateix dia; «Ver todo» i «Ver menos» amb més de cinc), `useDistributionHistoryStore.test.ts` (ordre i respostes no vàlides) · B `test_every_distribution_with_its_date_and_amount_from_newest_to_oldest`, `test_each_opportunity_only_lists_its_own_distributions` |
+| c3 · Sense repartiments o sense l'adquisició completada | c3: la completada ho indica; la finançada no en mostra res. També a `distribute-funds.flow.ts`, abans de repartir | F `DistributionHistory.test.tsx` · B `test_no_distributions_is_an_empty_list_and_a_zero_total` |
+| c4 · Actualització després de repartir | `distribute-funds.flow.ts`, US08.2 c3 i c4: buit abans de repartir; després, una sola fila i el total amb l'import repartit, sense recarregar i després de recarregar | F `DistributeFunds.integration.test.tsx` (repartiment fet i repartiment sense confirmar), `useDistributionHistoryStore.test.ts` (resposta obsoleta) · B `test_a_new_distribution_is_listed_first_and_added_to_the_total`, `test_retries_and_rejected_distributions_are_not_listed` |
+| c5 · Privadesa i protecció | c5: la taula només té «Fecha y hora» i «Importe», i la resposta no porta dades d'inversors; `404` per a una altra entitat | F `useDistributionHistoryStore.test.ts` (canvi de sessió, dades esborrades), `DistributeFunds.integration.test.tsx` (`401`) · B `test_no_investor_identity_or_share_is_exposed`, `test_session_promoter_and_ownership` |
 | Tasca · Càrrega i error amb «Reintentar» | — (capa inferior) | F `DistributionHistory.test.tsx`, `DistributeFunds.integration.test.tsx` |
 
 Es mostra també l'hora, que el criteri no demana, perquè dos repartiments del

@@ -70,7 +70,7 @@ async function withdrawFromBalance(page: Page, amount: string, holder: string) {
   await expect(page.getByRole("status").filter({ hasText: "Retirada realizada" })).toBeVisible();
 }
 
-// US08.1, i el c4 de la US08.2 (l'historial després de repartir). Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
+// US08.1, i el c3 i el c4 de la US08.2 (l'historial abans i després de repartir). Escriu només amb el seu conjunt del seed (`DISTRIBUTION_SETS`), un per intent.
 export const registerDistributeFundsFlow = () => {
   test.describe("Flujo de Repartir fondos (US08.1)", () => {
     test("la entidad promotora reparte 333,33 € entre sus dos inversores: cada uno recibe su parte una sola vez y solo la inversora recibe el aviso", async ({
@@ -96,6 +96,12 @@ export const registerDistributeFundsFlow = () => {
         await expect(distributeButton(page, set.completed)).toBeVisible();
         await expect(card(page, set.pendingAcquisition).getByText("Financiación completada")).toBeVisible();
         await expect(card(page, set.pendingAcquisition).getByRole("button", { name: "Repartir fondos" })).toHaveCount(0);
+      });
+
+      // També és el punt de partida del c4: la fila que hi apareixerà és la d'aquest repartiment.
+      await test.step("US08.2 c3 · Antes de repartir, la completada aún no tiene repartos y la pendiente de adquisición no muestra ninguno", async () => {
+        await expect(history(page, set.completed)).toContainText("Aún no has hecho ningún reparto.");
+        await expect(history(page, set.pendingAcquisition)).toHaveCount(0);
       });
 
       await test.step("US08.1 c2 · El formulario muestra la oportunidad, el importe, el saldo y los inversores; se vuelve sin repartir", async () => {

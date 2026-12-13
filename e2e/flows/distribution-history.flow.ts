@@ -40,12 +40,12 @@ export const registerDistributionHistoryFlow = () => {
         .find((item) => item.title === distributed)!.id;
       const path = `/api/me/opportunities/${id}/distributions`;
 
-      await test.step("US08.2 c5 · La consulta no incluye la identidad ni el importe de ningún inversor", async () => {
+      await test.step("US08.2 c5 · Ni la pantalla ni la consulta incluyen la identidad o el importe de ningún inversor", async () => {
+        await expect(history(page, distributed).getByRole("columnheader")).toHaveText(["Fecha y hora", "Importe"]);
         const response = await page.request.get(path);
         expect(response.status()).toBe(200);
-        for (const item of await response.json()) {
-          expect(Object.keys(item).sort()).toEqual(["amount_cents", "created_at", "id", "opportunity_id"]);
-        }
+        const fields = ((await response.json()) as object[]).map((item) => Object.keys(item).sort());
+        expect(fields).toEqual(distributionsCents.map(() => ["amount_cents", "created_at", "id", "opportunity_id"]));
       });
 
       await logoutThroughUi(page);
