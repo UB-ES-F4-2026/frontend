@@ -304,6 +304,10 @@ export interface PromoterOpportunity {
   is_public: boolean;
   // Si admet novetats (US06.3): publicada i no tancada, tingui inversors o no.
   can_publish_announcements: boolean;
+
+  // Si l'entitat encara la pot editar (US06.2): pendent de revisió o en finançament i sense
+  // aportacions vigents d'altres comptes. Les aportacions de la mateixa entitat no ho impedeixen.
+  can_manage: boolean;
 }
 
 export interface PromoterOpportunitiesSummary {

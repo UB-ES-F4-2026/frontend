@@ -1,3 +1,5 @@
+import { registerEditOpportunityFlow } from "./flows/edit-opportunity.flow";
+import { registerCancelOpportunityFlow } from "./flows/cancel-opportunity.flow";
 import { registerOpportunityGalleryFlow } from "./flows/opportunity-gallery.flow";
 import { registerSavedOpportunitiesFlow } from "./flows/saved-opportunities.flow";
 import { registerNotificationsFlow } from "./flows/notifications.flow";
@@ -20,6 +22,8 @@ import { registerCreateRealEstateOpportunityFlow } from "./flows/create-real-est
 import { registerCreateBusinessOpportunityFlow } from "./flows/create-business-opportunity.flow";
 import { registerMyOpportunitiesFlow } from "./flows/my-opportunities.flow";
 import { registerMyInvestmentsFlow } from "./flows/my-investments.flow";
+import { registerPendingAcquisitionsFlow } from "./flows/pending-acquisitions.flow";
+
 import { registerCommitmentRetirementFlow } from "./flows/commitment-retirement.flow";
 import { registerPublishAnnouncementFlow } from "./flows/publish-announcement.flow";
 
@@ -30,6 +34,7 @@ import { registerPublishAnnouncementFlow } from "./flows/publish-announcement.fl
 test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   // Autenticació i sessió
   registerAuthFlow();
+  registerEditOpportunityFlow();
   registerSessionFlow();
   registerMySpaceFlow();
   registerNotificationsFlow();
@@ -58,6 +63,9 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerCreateRealEstateOpportunityFlow();
   registerCreateBusinessOpportunityFlow();
   registerMyOpportunitiesFlow();
+  registerCancelOpportunityFlow();
   registerMyInvestmentsFlow();
   registerPublishAnnouncementFlow();
+
+  registerPendingAcquisitionsFlow();
 });

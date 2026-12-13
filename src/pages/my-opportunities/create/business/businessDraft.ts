@@ -1,5 +1,6 @@
-import { formatEuroCents, parseEuroAmount } from "../../../../service/money";
+import { formatAmountCents, formatEuroCents, parseEuroAmount } from "../../../../service/money";
 import type { BusinessCreate, BusinessPhase, BusinessSector } from "../../../../store/useOpportunityStore";
+import type { EditableBusiness } from "../../../../store/useOpportunityEditStore";
 import { PHASE_LABELS, SECTOR_LABELS } from "../../../opportunities/common/businessLabels";
 import { formatRatio } from "../../../opportunities/common/opportunityFormat";
 import { INVALID_AMOUNT_MESSAGE } from "../../../opportunities/dialogs/contributionAmount";
@@ -45,6 +46,13 @@ export const validateBusiness = (draft: BusinessDraft): BusinessErrors => {
   if ("error" in valuation) errors.valuation = valuation.error;
   return errors;
 };
+
+// Dades desades → camps del pas, amb el mateix format que si s'haguessin escrit (US06.2).
+export const businessDraftFrom = (data: EditableBusiness): BusinessDraft => ({
+  sector: data.sector,
+  phase: data.phase,
+  valuation: formatAmountCents(data.pre_investment_valuation_cents),
+});
 
 export const toBusinessPayload = (draft: BusinessDraft): { business: BusinessCreate } => ({
   business: {

@@ -126,7 +126,7 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
   it.each([
     "/my-data", "/my-balance", "/my-balance/deposit", "/my-balance/withdraw", "/my-investments",
     "/saved-opportunities", "/notifications", "/notifications/31", "/my-opportunities", "/my-opportunities/new/equity",
-  ])("a %s només està actiu «Mi espacio»", (path) => {
+    "/my-opportunities/31/edit",  ])("a %s només està actiu «Mi espacio»", (path) => {
     useAuthStore.setState({ active_account: promoter });
     renderHeader(path);
     const active = navigation().getByRole("link", { name: "Mi espacio" });
@@ -146,4 +146,16 @@ describe("Header: accés a «Mi espacio» (US01.10)", () => {
       expect(navigation().getByRole("link", { name: "Mi espacio" })).not.toHaveAttribute("aria-current");
     },
   );
+});
+
+describe("Header: el panell de moderació no és a la barra principal (US07.0)", () => {
+  it("un moderador no hi veu «Panel de moderación»: l'accés és només a «Mi espacio»", () => {
+    renderHeader();
+    act(() => useAuthStore.setState({
+      active_account: { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true },
+    }));
+
+    expect(navigation().queryByRole("link", { name: /Panel de moderación/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Panel de moderación/)).not.toBeInTheDocument();
+  });
 });

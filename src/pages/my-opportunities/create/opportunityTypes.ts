@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
 import type { OpportunityCreateMetadata, OpportunityType } from "../../../store/useOpportunityStore";
+import type { EditableOpportunity } from "../../../store/useOpportunityEditStore";
 import RealEstateStep from "./real-estate/RealEstateStep";
 import {
   EMPTY_REAL_ESTATE,
+  realEstateDraftFrom,
   realEstateSummary,
   toRealEstatePayload,
   validateRealEstate,
@@ -10,6 +12,7 @@ import {
 } from "./real-estate/realEstateDraft";
 import BusinessStep from "./business/BusinessStep";
 import {
+  businessDraftFrom,
   businessFundingSummary,
   businessSummary,
   EMPTY_BUSINESS,
@@ -18,8 +21,8 @@ import {
   type BusinessDraft,
 } from "./business/businessDraft";
 
-// Punt d'extensió del formulari: el flux comú (Información general, Financiación i Revisión) és
-// el mateix per a tots dos tipus, i cada tipus aporta el seu pas intermedi.
+// Punt d'extensió del formulari de creació i d'edició: el flux comú (Información general,
+// Financiación i Revisión) és el mateix per a tots dos tipus, i cada tipus aporta el seu pas intermedi.
 
 export type TypeStepErrors = Partial<Record<string, string>>;
 
@@ -43,17 +46,21 @@ export interface TypeStep<Data> {
   fundingSummary?: (value: Data, targetCents: number | null) => [string, string][];
   // Part pròpia del cos de POST /api/opportunities.
   toPayload: (value: Data) => Pick<OpportunityCreateMetadata, "real_estate" | "business">;
+  // Dades desades de l'oportunitat → camps del pas, per editar-la (US06.2).
+  fromOpportunity: (opportunity: EditableOpportunity) => Data;
 }
 
 export interface OpportunityTypeConfig<Data> {
   type: OpportunityType;
   title: string;
+  editTitle: string;
   step: TypeStep<Data>;
 }
 
 export const REAL_ESTATE_TYPE: OpportunityTypeConfig<RealEstateDraft> = {
   type: "real_estate",
   title: "Nueva oportunidad inmobiliaria",
+  editTitle: "Editar oportunidad inmobiliaria",
   step: {
     label: "Inmueble",
     initial: EMPTY_REAL_ESTATE,
@@ -61,12 +68,15 @@ export const REAL_ESTATE_TYPE: OpportunityTypeConfig<RealEstateDraft> = {
     validate: validateRealEstate,
     summary: realEstateSummary,
     toPayload: toRealEstatePayload,
+    fromOpportunity: (opportunity) =>
+      opportunity.real_estate ? realEstateDraftFrom(opportunity.real_estate) : EMPTY_REAL_ESTATE,
   },
 };
 
 export const EQUITY_TYPE: OpportunityTypeConfig<BusinessDraft> = {
   type: "equity",
   title: "Nueva oportunidad empresarial",
+  editTitle: "Editar oportunidad empresarial",
   step: {
     label: "Empresa",
     initial: EMPTY_BUSINESS,
@@ -75,5 +85,6 @@ export const EQUITY_TYPE: OpportunityTypeConfig<BusinessDraft> = {
     summary: businessSummary,
     fundingSummary: businessFundingSummary,
     toPayload: toBusinessPayload,
+    fromOpportunity: (opportunity) => (opportunity.business ? businessDraftFrom(opportunity.business) : EMPTY_BUSINESS),
   },
 };

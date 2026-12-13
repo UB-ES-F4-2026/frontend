@@ -35,6 +35,9 @@ vi.mock("../src/pages/investments/MyInvestmentsPage", () => ({
 vi.mock("../src/pages/my-data/MyDataPage", () => ({
   default: () => <h1>Pàgina simulada: mis datos</h1>,
 }));
+vi.mock("../src/pages/moderation/ModerationPanelPage", () => ({
+  default: () => <h1>Pàgina simulada: panell de moderació</h1>,
+}));
 vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
   default: () => <h1>Pàgina simulada: guardades</h1>,
 }));
@@ -53,6 +56,9 @@ vi.mock("../src/pages/my-opportunities/MyOpportunitiesPage", () => ({
 }));
 vi.mock("../src/pages/my-opportunities/create/CreateOpportunityPage", () => ({
   default: ({ type }: { type: string }) => <h1>Pàgina simulada: crear {type}</h1>,
+}));
+vi.mock("../src/pages/my-opportunities/edit/EditOpportunityPage", () => ({
+  default: () => <h1>Pàgina simulada: editar</h1>,
 }));
 
 vi.mock("../src/pages/legal/TermsOfUse", () => ({
@@ -232,6 +238,7 @@ describe("«Mi espacio» (US01.10)", () => {
     ["/notifications", "Pàgina simulada: notificacions"],
     ["/notifications/31", "Pàgina simulada: notificacions"],
     ["/my-opportunities", "Pàgina simulada: mis oportunidades"],
+    ["/my-opportunities/31/edit", "Pàgina simulada: editar"],
   ])("a %s mostra el títol i la barra de pestanyes sobre la secció, dins de main", (path, heading) => {
     useAuthStore.setState({ active_account: promoter, sessionChecked: true });
     renderApp(path);
@@ -253,6 +260,13 @@ describe("«Mi espacio» (US01.10)", () => {
     expect(within(screen.getByRole("main")).getByRole("heading", { name: heading })).toBeInTheDocument();
     expect(tabBar()).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Mi espacio" })).not.toBeInTheDocument();
+  });
+
+  it("l'edició d'una oportunitat (US06.2) manté seleccionada «Mis oportunidades»", () => {
+    useAuthStore.setState({ active_account: promoter, sessionChecked: true });
+    renderApp("/my-opportunities/31/edit");
+
+    expect(within(tabBar()!).getByRole("link", { name: "Mis oportunidades" })).toHaveAttribute("aria-current", "page");
   });
 
   it("un compte sense entitat promotora que obre /my-opportunities veu la barra sense la pestanya i l'avís", () => {
@@ -299,13 +313,14 @@ describe("rutes de l'entitat promotora (US06.1)", () => {
     ["/my-opportunities", "Pàgina simulada: mis oportunidades"],
     ["/my-opportunities/new/real-estate", "Pàgina simulada: crear real_estate"],
     ["/my-opportunities/new/equity", "Pàgina simulada: crear equity"],
+    ["/my-opportunities/31/edit", "Pàgina simulada: editar"],
   ])("mostra %s a l'entitat promotora", (path, heading) => {
     useAuthStore.setState({ active_account: promoter, sessionChecked: true });
     renderApp(path);
     expect(within(screen.getByRole("main")).getByRole("heading", { name: heading })).toBeInTheDocument();
   });
 
-  it.each(["/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity"])(
+  it.each(["/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/new/equity", "/my-opportunities/31/edit"])(
     "a un compte sense entitat promotora que obre %s li mostra l'avís amb «Volver al inicio» (US05.2)",
     async (path) => {
       const user = userEvent.setup();
@@ -314,7 +329,7 @@ describe("rutes de l'entitat promotora (US06.1)", () => {
 
       const main = within(screen.getByRole("main"));
       expect(main.getByRole("heading", { name: "Sección solo para entidades promotoras" })).toBeInTheDocument();
-      expect(main.queryByRole("heading", { name: /Pàgina simulada: (mis oportunidades|crear)/ })).not.toBeInTheDocument();
+      expect(main.queryByRole("heading", { name: /Pàgina simulada: (mis oportunidades|crear|editar)/ })).not.toBeInTheDocument();
       expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(new RegExp(`^${path}$`));
 
       await user.click(main.getByRole("link", { name: "Volver al inicio" }));
@@ -323,9 +338,35 @@ describe("rutes de l'entitat promotora (US06.1)", () => {
     },
   );
 
-  it.each(["/my-opportunities", "/my-opportunities/new/real-estate"])("porta el visitant que obre %s al login", async (path) => {
+  it.each(["/my-opportunities", "/my-opportunities/new/real-estate", "/my-opportunities/31/edit"])("porta el visitant que obre %s al login", async (path) => {
     useAuthStore.setState({ sessionChecked: true });
     renderApp(path);
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+  });
+});
+
+describe("ruta del panell de moderació (US07.0)", () => {
+  const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
+  const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: false };
+
+  it("el moderador veu el panell, fora de la barra de «Mi espacio»", () => {
+    useAuthStore.setState({ active_account: moderator, sessionChecked: true });
+    renderApp("/moderation");
+    expect(within(screen.getByRole("main")).getByRole("heading", { name: "Pàgina simulada: panell de moderació" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Secciones de Mi espacio" })).not.toBeInTheDocument();
+  });
+
+  it("un compte que no és moderador veu que no té permisos", () => {
+    useAuthStore.setState({ active_account: investor, sessionChecked: true });
+    renderApp("/moderation");
+    expect(screen.getByRole("heading", { name: "No tienes permisos para acceder a esta sección." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Pàgina simulada: panell de moderació" })).not.toBeInTheDocument();
+  });
+
+  it("porta el visitant al login", async () => {
+    useAuthStore.setState({ sessionChecked: true });
+    renderApp("/moderation");
     expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
   });
