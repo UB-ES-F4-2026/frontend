@@ -5,17 +5,18 @@ import { catalogResponse, expectWalletBalance, openMyBalance, searchCatalog } fr
 import { SEEDED_INVESTOR, SEEDED_MODERATOR } from "../support/seed";
 import { PNG_1X1, openMyOpportunities } from "../support/wizard";
 
-const BALANCE = 800_000;
-const INITIAL = 100_000;
+const BALANCE = 1_000_000;
+const APPROVED_INITIAL = 200_000;
+const REJECTED_INITIAL = 300_000;
 
 // Preparació per les rutes públiques de producció. Cada intent té entitat, saldo i propostes
 // propis; la moderadora només decideix aquestes propostes, mai les oportunitats del seed.
-async function propose(page: Page, type: "real_estate" | "equity", title: string) {
+async function propose(page: Page, type: "real_estate" | "equity", title: string, initialContribution: number | null = null) {
   const metadata = {
     type, title, description: "Proposta pròpia per comprovar la revisió i el saldo del promotor.",
     location: { municipality: "Girona", province: "Girona", country: "España" },
     target_amount_cents: 10_000_000, minimum_contribution_cents: 10_000,
-    initial_contribution_cents: INITIAL,
+    initial_contribution_cents: initialContribution,
     deadline: new Date(Date.UTC(new Date().getFullYear() + 1, 5, 30, 10)).toISOString(),
     ...(type === "equity"
       ? { business: { sector: "technology", phase: "growth", pre_investment_valuation_cents: 100_000_000 } }
@@ -49,10 +50,10 @@ export const registerReviewOpportunitiesFlow = () => {
         await loginThroughUi(page, await createAccount(page, "revisio", {
           balanceCents: BALANCE, promotingEntity: { legal_name: legalName },
         }));
-        const approved = await propose(page, type, approvedTitle);
-        const rejected = await propose(page, type, rejectedTitle);
+        const approved = await propose(page, type, approvedTitle, APPROVED_INITIAL);
+        const rejected = await propose(page, type, rejectedTitle, REJECTED_INITIAL);
         await openMyBalance(page);
-        await expectWalletBalance(page, BALANCE - 2 * INITIAL, 2 * INITIAL);
+        await expectWalletBalance(page, BALANCE - APPROVED_INITIAL - REJECTED_INITIAL, APPROVED_INITIAL + REJECTED_INITIAL);
 
         const moderatorContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
         const moderator = await moderatorContext.newPage();
@@ -135,8 +136,13 @@ export const registerReviewOpportunitiesFlow = () => {
             const activities = moderator.getByRole("region", { name: "Actividades pendientes" });
             await expect(activities.getByText(approvedTitle, { exact: true })).toHaveCount(0);
             await expect(activities.getByText(rejectedTitle, { exact: true })).toHaveCount(0);
+            const indicatorResponse = moderator.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/moderation/summary");
             await openMySpace(moderator);
-            await expect(moderator.getByRole("link", { name: "Panel de moderación (hay actividades pendientes)", exact: true })).toBeVisible();
+            const indicator = await (await indicatorResponse).json() as { pending_review_count: number; pending_acquisitions_count: number };
+            await expect(moderator.getByRole("link", { name: /^Panel de moderación/ })).toHaveAccessibleName(
+              indicator.pending_review_count + indicator.pending_acquisitions_count > 0
+                ? "Panel de moderación (hay actividades pendientes)" : "Panel de moderación",
+            );
           });
 
           await test.step("US07.1 #177 CA12 i backend #188 CA5–CA6 · Cartera, reserva conservada i retorn del rebuig", async () => {
@@ -148,18 +154,19 @@ export const registerReviewOpportunitiesFlow = () => {
             await expect(rejectedCard.getByRole("link")).toHaveCount(0);
             await expect(rejectedCard.getByRole("button")).toHaveCount(0);
             await openMyBalance(page);
-            await expectWalletBalance(page, BALANCE - INITIAL, INITIAL);
+            await expectWalletBalance(page, BALANCE - APPROVED_INITIAL, APPROVED_INITIAL);
             await page.reload();
-            await expectWalletBalance(page, BALANCE - INITIAL, INITIAL);
+            await expectWalletBalance(page, BALANCE - APPROVED_INITIAL, APPROVED_INITIAL);
           });
 
           await test.step("US07.1 backend #188 CA5–CA6 · Només l'aprovada és al catàleg públic", async () => {
             await catalogResponse(page, () => mainNav(page).getByRole("link", { name: "Oportunidades", exact: true }).click());
             const published = await searchCatalog(page, approvedTitle);
             expect(published.items.map((item) => item.title)).toEqual([approvedTitle]);
-            expect(published.items[0].committed_cents).toBe(INITIAL);
+            expect(published.items[0].committed_cents).toBe(APPROVED_INITIAL);
             const rejectedSearch = await searchCatalog(page, rejectedTitle);
             expect(rejectedSearch.items).toEqual([]);
+            expect((await page.request.get(`/api/opportunities/${rejected.id}`)).status()).toBe(404);
             await expect(page.getByText("No se encontraron oportunidades que coincidan con los criterios de búsqueda.")).toBeVisible();
           });
         } finally {
@@ -167,6 +174,61 @@ export const registerReviewOpportunitiesFlow = () => {
         }
       });
     }
+
+    // Casos de cancel·lació i edició durant la revisió aportats al commit compartit 1263641.
+    test("US07.1 #177 CA7 · Cancel·lació i edició mentre la moderadora té la llista oberta", async ({ page, browser }) => {
+      test.setTimeout(60_000);
+      const suffix = uniqueSuffix();
+      await loginThroughUi(page, await createAccount(page, "revisio.conflictes", {
+        promotingEntity: { legal_name: `Promotora Conflictes ${suffix} SL` },
+      }));
+      const resolvedTitle = `Cancel·lació durant revisió ${suffix}`;
+      const editedTitle = `Edició durant revisió ${suffix}`;
+      const cancelledTitle = `Cancel·lació prèvia ${suffix}`;
+      const resolved = await propose(page, "real_estate", resolvedTitle);
+      const edited = await propose(page, "real_estate", editedTitle);
+      const cancelled = await propose(page, "real_estate", cancelledTitle);
+      expect((await page.request.post(`/api/opportunities/${cancelled.id}/cancel`)).ok()).toBe(true);
+      const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+      const moderator = await context.newPage();
+      try {
+        await loginThroughUi(moderator, SEEDED_MODERATOR);
+        await moderator.goto("/moderation/reviews");
+        await expect(reviewRow(moderator, editedTitle)).toHaveCount(1);
+        await expect(reviewRow(moderator, cancelledTitle)).toHaveCount(0);
+
+        await test.step("not_pending · Es conserva la cancel·lació i la fila desapareix", async () => {
+          await reviewRow(moderator, resolvedTitle).getByRole("button", { name: "Aprobar", exact: true }).click();
+          const dialog = moderator.getByRole("alertdialog");
+          expect((await page.request.post(`/api/opportunities/${resolved.id}/cancel`)).ok()).toBe(true);
+          await dialog.getByRole("button", { name: "Aprobar y publicar" }).click();
+          await expect(moderator.getByRole("alert").filter({ hasText: "Esta oportunidad ya no está pendiente de revisión." })).toBeVisible();
+          await expect(reviewRow(moderator, resolvedTitle)).toHaveCount(0);
+          expect((await page.request.get(`/api/opportunities/${resolved.id}`)).status()).toBe(404);
+          await openMyOpportunities(page);
+          await expect(page.getByRole("article", { name: resolvedTitle })).toHaveCount(0);
+        });
+
+        await test.step("opportunity_changed · La versió obsoleta no decideix i la versió nova sí", async () => {
+          const edit = await page.request.patch(`/api/opportunities/${edited.id}`, {
+            multipart: { metadata: JSON.stringify({ description: "Descripción revisada durante la revisión de la propuesta." }) },
+          });
+          expect(edit.status(), await edit.text()).toBe(200);
+          const reject = async () => {
+            await reviewRow(moderator, editedTitle).getByRole("button", { name: "Rechazar", exact: true }).click();
+            await moderator.getByRole("alertdialog").getByRole("button", { name: "Rechazar oportunidad", exact: true }).click();
+          };
+          await reject();
+          await expect(moderator.getByRole("alert").filter({ hasText: "La oportunidad ha cambiado. Revisa los datos antes de continuar." })).toBeVisible();
+          await expect(reviewRow(moderator, editedTitle)).toHaveCount(1);
+          await reject();
+          await expect(moderator.getByRole("status").filter({ hasText: "Oportunidad rechazada correctamente." })).toBeVisible();
+          await expect(reviewRow(moderator, editedTitle)).toHaveCount(0);
+        });
+      } finally {
+        await context.close();
+      }
+    });
 
     test("US07.1 #177 CA11 · Sense sessió o sense rol no hi ha accés ni contingut", async ({ page }) => {
       await page.goto("/moderation/reviews");
