@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { Button, buttonVariants, Chip } from "@heroui/react";
+import { Button, buttonVariants } from "@heroui/react";
 
 import { isMySpacePath, MY_SPACE_HOME } from "../pages/my-space/mySpaceSections";
 import { useAuthStore } from "../store/useAuthStore";
@@ -26,14 +26,13 @@ const Header = () => {
         className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6"
       >
 
-        <Link to="/" className="flex gap-3 items-center">
-          <Chip variant="primary" color="warning" size="lg">
-            <Chip.Label>
-              ES
-            </Chip.Label>
-          </Chip>
+        <Link to="/" className="flex items-center gap-2">
+          {/* El cercle repeteix el nom: s'amaga a les tecnologies d'assistència. */}
+          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-xs font-extrabold text-brand-foreground">
+            F4
+          </span>
           {/* Amb sessió, en mòbil cedim l'espai a «Mi espacio»; el nom continua al nom accessible. */}
-          <p className={`whitespace-nowrap font-bold tracking-tight text-foreground ${account ? "sr-only sm:not-sr-only" : ""}`}>
+          <p className={`whitespace-nowrap text-xl font-extrabold tracking-tight text-brand ${account ? "sr-only sm:not-sr-only" : ""}`}>
             Grupo F4
           </p>
         </Link>

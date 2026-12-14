@@ -25,7 +25,7 @@ const navigation = () => within(screen.getByRole("navigation", { name: "Navegaci
 
 describe("Header", () => {
   it.each([
-    ["ES Grupo F4", "/"],
+    ["Grupo F4", "/"],
     ["Inicio", "/"],
     ["Oportunidades", "/opportunities"],
     ["Iniciar sesión", "/login"],
@@ -54,7 +54,7 @@ describe("Header", () => {
   it("el logo no s’marca mai com a actiu, ni a l’inici", () => {
     renderHeader("/");
 
-    expect(navigation().getByRole("link", { name: "ES Grupo F4" })).not.toHaveAttribute("aria-current");
+    expect(navigation().getByRole("link", { name: "Grupo F4" })).not.toHaveAttribute("aria-current");
   });
 
   it("no marca cap enllaç actiu en una ruta que no és de la navegació", () => {
@@ -79,7 +79,7 @@ describe("Header", () => {
     await user.click(navigation().getByRole("link", { name: "Iniciar sesión" }));
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
 
-    await user.click(navigation().getByRole("link", { name: "ES Grupo F4" }));
+    await user.click(navigation().getByRole("link", { name: "Grupo F4" }));
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/$/);
     expect(navigation().getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
   });
