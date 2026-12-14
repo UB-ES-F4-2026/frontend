@@ -155,9 +155,13 @@ describe("Mi espacio: pestanya «Mis oportunidades» (US01.10 c4 i c5)", () => {
 describe("Mi espacio: accés al panell de moderació (US07.0)", () => {
   const moderator = { ...investor, id: 3, email: "moderador@example.com", is_moderator: true };
   const panelButton = () => screen.queryByRole("link", { name: /Panel de moderación/ });
+  // Resposta de /moderation/summary, d'on surt l'indicador.
+  const summary = (counts = {}) => ({
+    pending_review_count: 0, pending_acquisitions_count: 0, failed_campaigns_count: 0, activities: [], ...counts,
+  });
 
   it("el moderador veu «Panel de moderación», fora de la barra de seccions, i porta al panell", async () => {
-    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: false });
+    vi.mocked(fintechGet).mockResolvedValue(summary());
     useAuthStore.setState({ active_account: moderator });
     renderMySpace();
 
@@ -165,24 +169,36 @@ describe("Mi espacio: accés al panell de moderació (US07.0)", () => {
     expect(tabBar().queryByRole("link", { name: /Panel de moderación/ })).not.toBeInTheDocument();
   });
 
-  it("amb activitats pendents, el botó mostra l'indicador", async () => {
-    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: true });
+  it.each([
+    ["una revisió", { pending_review_count: 1 }],
+    ["una adquisició", { pending_acquisitions_count: 1 }],
+  ])("amb %s pendent, el botó mostra l'indicador", async (_, counts) => {
+    vi.mocked(fintechGet).mockResolvedValue(summary(counts));
     useAuthStore.setState({ active_account: moderator });
     renderMySpace();
 
     expect(await screen.findByRole("link", { name: "Panel de moderación (hay actividades pendientes)" })).toBeInTheDocument();
     expect(screen.getByTestId("moderation-indicator")).toBeInTheDocument();
-    expect(fintechGet).toHaveBeenCalledWith("/auth/me", expect.anything());
+    expect(fintechGet).toHaveBeenCalledWith("/moderation/summary", expect.anything());
   });
 
-  it("sense activitats pendents, el botó no mostra l'indicador", async () => {
-    vi.mocked(fintechGet).mockResolvedValue({ has_pending_moderation: false });
+  it.each([
+    ["sense activitats pendents", summary()],
+    // La secció està oculta: el panell no les mostra.
+    ["amb només campanyes fallides", summary({
+      failed_campaigns_count: 1,
+      activities: [{ opportunity_id: 44, title: "Expansión de BioPack", opportunity_type: "equity", activity_type: "failed_campaign" }],
+    })],
+  ])("%s, el botó no mostra l'indicador", async (_, response) => {
+    // Parteix d'un indicador encès: només la resposta el pot apagar.
+    useModerationStore.setState({ hasPending: true });
+    vi.mocked(fintechGet).mockResolvedValue(response);
     useAuthStore.setState({ active_account: moderator });
     renderMySpace();
 
-    await vi.waitFor(() => expect(fintechGet).toHaveBeenCalled());
+    await vi.waitFor(() => expect(screen.queryByTestId("moderation-indicator")).not.toBeInTheDocument());
     expect(panelButton()).toHaveAccessibleName("Panel de moderación");
-    expect(screen.queryByTestId("moderation-indicator")).not.toBeInTheDocument();
+    expect(fintechGet).toHaveBeenCalledWith("/moderation/summary", expect.anything());
   });
 
   it("si no es pot saber si n'hi ha, el botó es mostra sense indicador", async () => {

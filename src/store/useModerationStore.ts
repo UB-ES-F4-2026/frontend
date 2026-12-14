@@ -27,6 +27,12 @@ export interface ModerationSummary {
   activities: ModerationActivity[];
 }
 
+// «Campañas fallidas» està oculta fins a la US07.4 (moderationSections.ts): el panell, «Actividades
+// pendientes» i l'indicador de «Mi espacio» només compten les revisions i les adquisicions.
+const isShownActivity = (activity: ModerationActivity) => activity.activity_type !== "failed_campaign";
+const shownPendingCount = (summary: ModerationSummary) =>
+  summary.pending_review_count + summary.pending_acquisitions_count;
+
 export const MODERATION_ERROR = "No se han podido cargar las tareas de moderación. Inténtalo de nuevo.";
 // El backend no reconeix el compte com a moderador (403).
 export const MODERATION_FORBIDDEN = "forbidden";
@@ -40,8 +46,31 @@ export interface PendingAcquisition {
   committed_cents: number;
 }
 
-// Fitxa d'una oportunitat vista des de moderació: la mateixa que el detall públic.
-export type ModerationOpportunityDetail = RealEstateOpportunityGetResponse | BusinessOpportunityGetResponse;
+// Fitxa d'una oportunitat vista des de moderació: la mateixa que el detall públic, amb la versió
+// actual (US07.1).
+export type ModerationOpportunityDetail = (RealEstateOpportunityGetResponse | BusinessOpportunityGetResponse) & {
+  version?: number;
+};
+
+// Una oportunitat pendent de revisió (backend: PendingReviewRead, US07.1). `version` és la que
+// s'envia en decidir: si el promotor l'ha editada després, el backend respon `opportunity_changed`.
+export interface PendingReview {
+  id: number;
+  title: string;
+  type: OpportunityType;
+  promoter_legal_name: string;
+  version: number;
+}
+
+export type ReviewDecision = "approve" | "reject";
+
+// Resultats de la decisió (US07.1, criteris 5, 6 i 8 a 11).
+export const REVIEW_APPROVED = "Oportunidad aprobada y publicada correctamente.";
+export const REVIEW_REJECTED = "Oportunidad rechazada correctamente.";
+export const REVIEW_NOT_PENDING = "Esta oportunidad ya no está pendiente de revisión.";
+export const REVIEW_CHANGED = "La oportunidad ha cambiado. Revisa los datos antes de continuar.";
+export const REVIEW_DEADLINE_PASSED = "El plazo de esta oportunidad ya ha finalizado. No se puede publicar.";
+export const REVIEW_FAILED = "No se ha podido guardar la decisión. Inténtalo de nuevo.";
 
 // Error de les llistes de moderació i del detall superposat (US07.2, criteri 9).
 export const MODERATION_DATA_ERROR = "No se han podido cargar los datos. Inténtalo de nuevo.";
@@ -67,11 +96,29 @@ const withoutAcquisition = (summary: ModerationSummary | null, id: number): Mode
   return { ...summary, activities, pending_acquisitions_count: Math.max(0, summary.pending_acquisitions_count - removed) };
 };
 
+// El mateix per a una oportunitat que ja no està pendent de revisió.
+const withoutReview = (summary: ModerationSummary | null, id: number): ModerationSummary | null => {
+  if (!summary) return summary;
+  const activities = summary.activities.filter(
+    (activity) => !(activity.activity_type === "pending_review" && activity.opportunity_id === id),
+  );
+  const removed = summary.activities.length - activities.length;
+  return { ...summary, activities, pending_review_count: Math.max(0, summary.pending_review_count - removed) };
+};
+
+// Els 409 de la revisió porten `code` al costat de `detail`: és el que distingeix els conflictes.
+const conflictCode = (error: ApiError): unknown =>
+  typeof error.details === "object" && error.details !== null && "code" in error.details
+    ? error.details.code
+    : null;
+
 // Només compta l'última consulta de cada recurs.
 let latestSummaryRequest = 0;
 let latestAcquisitionsRequest = 0;
+let latestReviewsRequest = 0;
 let latestDetailRequest = 0;
 let completionRevision = 0;
+let reviewRevision = 0;
 
 // 403: el backend no reconeix el compte com a moderador. 401: SessionManager ja porta al login.
 const dataError = (error: unknown) =>
@@ -100,6 +147,17 @@ interface ModerationState {
   // Confirma l'operació externa i completa l'adquisició. Mai llança: retorna si s'ha completat.
   completeAcquisition: (id: number) => Promise<boolean>;
   resetCompletion: () => void;
+  // «Pendientes de revisión» (US07.1).
+  reviewsStatus: "idle" | RequestStatus;
+  reviewsError: string;
+  reviews: PendingReview[];
+  fetchReviews: () => Promise<void>;
+  // Oportunitat que s'està decidint: mentre n'hi ha una, no se n'envia cap altra.
+  decidingId: number | null;
+  reviewResult: CompletionResult | null;
+  // Aprova o rebutja la versió consultada. Mai llança: retorna si s'ha desat la decisió.
+  decideReview: (review: PendingReview, decision: ReviewDecision) => Promise<boolean>;
+  resetReview: () => void;
   // Detall superposat, només de consulta.
   detailStatus: "idle" | RequestStatus;
   detailError: string;
@@ -118,7 +176,9 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
     try {
       const data = await fintechGet<ModerationSummary>("/moderation/summary", { signal: AbortSignal.timeout(5000) });
       if (requestId !== latestSummaryRequest) return;
-      set({ status: "success", summary: data });
+      const summary = { ...data, activities: data.activities.filter(isShownActivity) };
+      // L'indicador de «Mi espacio» compta les mateixes activitats que el panell (US07.1, criteri 7).
+      set({ status: "success", summary, hasPending: shownPendingCount(data) > 0 });
     } catch (error: unknown) {
       if (requestId !== latestSummaryRequest) return;
       const message = !(error instanceof ApiError)
@@ -199,6 +259,82 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
     completionRevision++;
     set({ completingId: null, completion: null });
   },
+  reviewsStatus: "idle",
+  reviewsError: "",
+  reviews: [],
+  fetchReviews: async () => {
+    const requestId = ++latestReviewsRequest;
+    set({ reviewsStatus: "loading", reviewsError: "" });
+    try {
+      const data = await fintechGet<PendingReview[]>("/moderation/opportunities/pending", { signal: AbortSignal.timeout(5000) });
+      if (requestId !== latestReviewsRequest) return;
+      set({ reviewsStatus: "success", reviews: data });
+    } catch (error: unknown) {
+      if (requestId !== latestReviewsRequest) return;
+      set({ reviewsStatus: "error", reviewsError: dataError(error), reviews: [] });
+    }
+  },
+  decidingId: null,
+  reviewResult: null,
+  decideReview: async (review, decision) => {
+    // Evita el doble enviament: una sola decisió alhora.
+    if (get().decidingId !== null) return false;
+    const revision = ++reviewRevision;
+    const session = getSessionRevision();
+    const isCurrent = () => revision === reviewRevision && session === getSessionRevision();
+    set({ decidingId: review.id, reviewResult: null });
+    // Ja no està pendent: surt de la llista i del recompte del panell.
+    const removeFromLists = () =>
+      set((state) => ({
+        reviews: state.reviews.filter((item) => item.id !== review.id),
+        summary: withoutReview(state.summary, review.id),
+      }));
+    const fail = (message: string) => set({ reviewResult: { kind: "error", message } });
+    try {
+      await fintechPost(`/moderation/opportunities/${review.id}/${decision}`, { version: review.version }, { skipSessionRedirect: true });
+      if (!isCurrent()) return false;
+      removeFromLists();
+      set({ reviewResult: { kind: "success", message: decision === "approve" ? REVIEW_APPROVED : REVIEW_REJECTED } });
+      return true;
+    } catch (error: unknown) {
+      // Una resposta antiga no pot modificar dades ni expulsar una sessió nova.
+      if (!isCurrent()) return false;
+      if (error instanceof ApiError && error.status === 401) {
+        set({ decidingId: null });
+        window.dispatchEvent(new Event(SESSION_EXPIRED));
+        return false;
+      }
+      if (error instanceof ApiError && error.status === 403) {
+        // El compte ja no és moderador: la pàgina denega l'accés sense missatge.
+        set({ reviewsStatus: "error", reviewsError: MODERATION_FORBIDDEN });
+        return false;
+      }
+      const code = error instanceof ApiError && error.status === 409 ? conflictCode(error) : null;
+      if (code === "not_pending") {
+        // Es conserva la primera decisió o la cancel·lació; la llista deixa de mostrar-la.
+        removeFromLists();
+        fail(REVIEW_NOT_PENDING);
+      } else if (code === "opportunity_changed") {
+        // Continua pendent: es torna a llegir la llista per decidir sobre la versió nova.
+        fail(REVIEW_CHANGED);
+        void get().fetchReviews();
+      } else if (code === "deadline_passed") {
+        // Continua pendent i es pot rebutjar.
+        fail(REVIEW_DEADLINE_PASSED);
+      } else {
+        fail(REVIEW_FAILED);
+        // Si ja no existeix, es torna a llegir la llista perquè no hi quedi.
+        if (error instanceof ApiError && error.status === 404) void get().fetchReviews();
+      }
+      return false;
+    } finally {
+      if (revision === reviewRevision) set({ decidingId: null });
+    }
+  },
+  resetReview: () => {
+    reviewRevision++;
+    set({ decidingId: null, reviewResult: null });
+  },
   detailStatus: "idle",
   detailError: "",
   detail: null,
@@ -211,7 +347,15 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
         signal: AbortSignal.timeout(5000),
       });
       if (requestId !== latestDetailRequest) return;
-      set({ detailStatus: "success", detail: data });
+      // Una pendent de revisió es decideix sobre la versió que s'ha consultat a la fitxa.
+      const { version } = data;
+      set((state) => ({
+        detailStatus: "success",
+        detail: data,
+        reviews: version === undefined
+          ? state.reviews
+          : state.reviews.map((item) => (item.id === data.id ? { ...item, version } : item)),
+      }));
     } catch (error: unknown) {
       if (requestId !== latestDetailRequest) return;
       set({ detailStatus: "error", detailError: dataError(error), detail: null });
@@ -225,9 +369,10 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
   hasPending: false,
   fetchPendingIndicator: async () => {
     try {
-      // El backend afegeix a /auth/me si hi ha activitats pendents, només per als moderadors.
-      const me = await fintechGet<{ has_pending_moderation?: boolean }>("/auth/me", { signal: AbortSignal.timeout(5000) });
-      set({ hasPending: me?.has_pending_moderation === true });
+      // No es llegeix `has_pending_moderation` de /auth/me: el backend hi compta les campanyes
+      // fallides, que el panell no mostra.
+      const summary = await fintechGet<ModerationSummary>("/moderation/summary", { signal: AbortSignal.timeout(5000) });
+      set({ hasPending: shownPendingCount(summary) > 0 });
     } catch {
       // Si no es pot saber, el botó es mostra sense indicador.
       set({ hasPending: false });

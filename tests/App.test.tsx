@@ -38,6 +38,9 @@ vi.mock("../src/pages/my-data/MyDataPage", () => ({
 vi.mock("../src/pages/moderation/ModerationPanelPage", () => ({
   default: () => <h1>Pàgina simulada: panell de moderació</h1>,
 }));
+vi.mock("../src/pages/moderation/PendingReviewsPage", () => ({
+  default: () => <h1>Pàgina simulada: pendents de revisió</h1>,
+}));
 vi.mock("../src/pages/saved-opportunities/SavedOpportunitiesPage", () => ({
   default: () => <h1>Pàgina simulada: guardades</h1>,
 }));
@@ -369,5 +372,41 @@ describe("ruta del panell de moderació (US07.0)", () => {
     renderApp("/moderation");
     expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+  });
+});
+
+describe("ruta de «Pendientes de revisión» (US07.1)", () => {
+  const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
+  const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: false };
+
+  it("el moderador veu la llista", () => {
+    useAuthStore.setState({ active_account: moderator, sessionChecked: true });
+    renderApp("/moderation/reviews");
+    expect(screen.getByRole("heading", { name: "Pàgina simulada: pendents de revisió" })).toBeInTheDocument();
+  });
+
+  it("un compte que no és moderador torna a l'inici sense cap missatge de permisos", async () => {
+    useAuthStore.setState({ active_account: investor, sessionChecked: true });
+    renderApp("/moderation/reviews");
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: inici" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/$/);
+    expect(screen.queryByText(/permisos/)).not.toBeInTheDocument();
+  });
+
+  it("porta el visitant al login", async () => {
+    useAuthStore.setState({ sessionChecked: true });
+    renderApp("/moderation/reviews");
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: login" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/login$/);
+  });
+});
+
+describe("«Campañas fallidas» està oculta", () => {
+  it("la seva ruta no existeix: el moderador torna a l'inici", async () => {
+    const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
+    useAuthStore.setState({ active_account: moderator, sessionChecked: true });
+    renderApp("/moderation/failed-campaigns");
+    expect(await screen.findByRole("heading", { name: "Pàgina simulada: inici" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(/^\/$/);
   });
 });

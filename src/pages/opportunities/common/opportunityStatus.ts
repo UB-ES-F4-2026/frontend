@@ -8,7 +8,7 @@ export const FUNDING_STATUS_LABELS: Record<FundingStatus, string> = {
   funded: "Financiación completada",
   expired: "Plazo finalizado",
   closed: "Oportunidad cerrada",
-  // El backend no llista les rebutjades; es cobreix per si n'arriba alguna.
+  // Rebutjada per un moderador (US07.1): surt a «Mis oportunidades» i ja no es pot gestionar.
   rejected: "Rechazada",
 };
 
