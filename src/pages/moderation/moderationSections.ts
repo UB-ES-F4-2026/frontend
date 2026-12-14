@@ -15,7 +15,7 @@ export interface ModerationSection {
 
 export const MODERATION_HOME = "/moderation";
 
-// Les tres seccions del panell, en l'ordre de la US07.0.
+// Les seccions del panell, en l'ordre de la US07.0.
 export const MODERATION_SECTIONS: readonly ModerationSection[] = [
   {
     activity: "pending_review",
@@ -35,16 +35,20 @@ export const MODERATION_SECTIONS: readonly ModerationSection[] = [
     story: "US07.2",
     count: (summary) => summary.pending_acquisitions_count,
   },
-  {
-    activity: "failed_campaign",
-    title: "Campañas fallidas",
-    activityLabel: "Campaña fallida",
-    to: "/moderation/failed-campaigns",
-    icon: "warning",
-    story: "US07.4",
-    count: (summary) => summary.failed_campaigns_count,
-  },
 ];
 
+// «Campañas fallidas» està oculta fins que la US07.4 en defineixi la gestió: no surt al panell ni té
+// ruta, i useModerationStore no compta les seves activitats. Per mostrar-la, afegeix-la a
+// MODERATION_SECTIONS, torna a App.tsx la ruta amb ModerationSectionPage i compta-la al store.
+export const FAILED_CAMPAIGNS_SECTION: ModerationSection = {
+  activity: "failed_campaign",
+  title: "Campañas fallidas",
+  activityLabel: "Campaña fallida",
+  to: "/moderation/failed-campaigns",
+  icon: "warning",
+  story: "US07.4",
+  count: (summary) => summary.failed_campaigns_count,
+};
+
 export const sectionFor = (activity: ModerationActivityType) =>
-  MODERATION_SECTIONS.find((section) => section.activity === activity)!;
+  [...MODERATION_SECTIONS, FAILED_CAMPAIGNS_SECTION].find((section) => section.activity === activity)!;

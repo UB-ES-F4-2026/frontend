@@ -11,7 +11,7 @@ interface ModerationActivitiesProps {
   onRetry: () => void;
 }
 
-// Columna «Actividades pendientes»: les activitats de les tres seccions en una sola llista.
+// Columna «Actividades pendientes»: les activitats de totes les seccions en una sola llista.
 export default function ModerationActivities({ status, summary, error, onRetry }: ModerationActivitiesProps) {
   return (
     <section aria-labelledby="moderation-activities" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-background">

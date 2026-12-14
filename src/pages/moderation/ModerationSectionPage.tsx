@@ -4,8 +4,8 @@ import type { ModerationActivityType } from "../../store/useModerationStore";
 import Icon from "../opportunities/common/OpportunityIcon";
 import { MODERATION_HOME, sectionFor } from "./moderationSections";
 
-// Llista d'una secció de moderació. De moment només reserva la ruta i la navegació des del panell
-// (US07.0): el contingut i les operacions arriben amb la US07.1, la US07.2 i la US07.4.
+// Llista provisional d'una secció de moderació, sense contingut. Ara cap ruta no la mostra:
+// «Campañas fallidas» està oculta fins que la US07.4 en defineixi la gestió (moderationSections.ts).
 export default function ModerationSectionPage({ activity }: { activity: ModerationActivityType }) {
   const section = sectionFor(activity);
   return (
