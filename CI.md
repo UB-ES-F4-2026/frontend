@@ -16,6 +16,45 @@ GitHub Actions se ejecuta en cada push y en cada PR a `main`. Construye la image
 - Un hotfix sale de `main` y, después de fusionarlo, se lleva también a `dev` con una PR desde `hotfix/*`. Si no, la siguiente release lo desharía.
 - Proteger `dev` y `release/*` con checks obligatorios requiere permisos de administrador del repositorio, que el equipo no tiene.
 
+## Comprovacions de seguretat
+
+`Frontend required checks` exigeix també els jobs `dependency-audit`,
+`secret-scan` i `security-analysis`. Es mantenen ESLint, tipus, compilació,
+unitàries, integració i E2E existents; no es dupliquen aquests recorreguts.
+
+- `npm audit --package-lock-only --ignore-scripts --audit-level=low` audita
+  tot el lockfile, incloses les dependències de desenvolupament, sense
+  instal·lar paquets ni executar scripts. Qualsevol vulnerabilitat coneguda
+  fa fallar el job. L'informe JSON es conserva com a artefacte, també si falla.
+- Gitleaks `8.30.1`, fixat per digest, revisa l'historial complet disponible
+  amb sortida censurada. `.gitleaksignore` només exceptua tres empremtes
+  històriques revisades: un UUID i dues respostes simulades de Stripe.
+  No s'exclouen directoris ni es toleren secrets nous.
+- Semgrep `1.189.0`, fixat per digest, executa vuit regles oficials de
+  JavaScript, TypeScript i React sobre `src/`: injecció amb `eval`, XSS al
+  DOM/React, missatges entre finestres i JWT desats a `localStorage`.
+  Les regles són còpies locals sense modificar d'una revisió oficial,
+  documentada a `.security/README.md`; no es descarreguen durant l'anàlisi.
+  S'utilitza només el motor obert, amb la xarxa desactivada, sense token,
+  mètriques ni pujada de codi.
+  Tant les troballes com els errors de càrrega de regles fan fallar el job.
+
+Reproducció des de `frontend/` (Bash, Docker en marxa):
+
+```bash
+docker run --rm -v "$PWD:/src:ro" -w /src node:22-bookworm-slim npm audit --package-lock-only --ignore-scripts --audit-level=low
+docker run --rm -v "$PWD:/src:ro" -w /src zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /src --redact --log-opts=--all --no-banner --verbose
+docker run --rm --network none -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 sh scripts/security-sast.sh
+```
+
+En PowerShell, el muntatge és `"${PWD}:/src:ro"`. En un worktree cal muntar
+també el Git comú i definir `GIT_DIR` i `GIT_WORK_TREE`; la CI fa servir un
+checkout normal. Les eines són exclusives de CI: no s'afegeixen dependències
+ni secrets a l'aplicació, i no s'usen correccions automàtiques o
+`continue-on-error`. Les excepcions noves requereixen justificació i revisió;
+una credencial real exposada requereix revocació. Es conserven les proteccions
+de branca existents, sense modificar els permisos del repositori.
+
 ## En local con Node
 
 Desde `frontend`:
