@@ -78,13 +78,15 @@ export const registerRealEstateDetailFlow = () => {
         await expect(factValue(promoter, "Ubicación")).toHaveText("Girona, España");
       });
 
-      await test.step("US02.2.1 c1 · «Resumen del proyecto» («Finalidad», «Uso previsto») y «Características del inmueble» (superficie y «Viviendas previstas» de un residencial)", async () => {
+      await test.step("US02.2.1 c1 · «Resumen del proyecto» («Finalidad», «Uso previsto») y «Características del inmueble» (tipo, superficie y «Viviendas previstas» de un residencial)", async () => {
         const projectSummary = region(page, "Resumen del proyecto");
         await expect(factValue(projectSummary, "Finalidad")).toHaveText("Adquisición");
         await expect(factValue(projectSummary, "Uso previsto")).toHaveText("Alquiler");
 
         const features = region(page, "Características del inmueble");
-        await expect(factValue(features, "Superficie")).toHaveText("85,5 m²");
+        await expect(features.getByText("Datos del inmueble actual", { exact: true })).toBeVisible();
+        await expect(factValue(features, "Tipo de inmueble")).toHaveText("Residencial");
+        await expect(factValue(features, "Superficie construida total")).toHaveText("85,5 m²");
         await expect(factValue(features, "Viviendas previstas")).toHaveText("1");
       });
 
@@ -116,6 +118,21 @@ export const registerRealEstateDetailFlow = () => {
           /^Fin de financiación.*Fecha futura$/,
           /^Finalización estimada de las obras.*Fecha futura$/,
         ]);
+      });
+
+      await test.step("US02.2.1 c1 · El mismo terreno muestra «Terreno» y la superficie de la parcela, sin «Viviendas previstas»", async () => {
+        const features = region(page, "Características del inmueble");
+        await expect(features.getByText("Datos previstos tras las obras", { exact: true })).toBeVisible();
+        await expect(factValue(features, "Tipo de inmueble")).toHaveText("Terreno");
+        await expect(factValue(features, "Superficie de la parcela")).toHaveText("2.400 m²");
+        await expect(features.getByText("Viviendas previstas", { exact: true })).toHaveCount(0);
+      });
+
+      await test.step("US02.2.1 c1 · Sin coordenadas públicas, «Ubicación aproximada» muestra «Mapa no disponible» y la ubicación", async () => {
+        const location = region(page, "Ubicación aproximada");
+        await expect(location.getByText("Mapa no disponible", { exact: true })).toBeVisible();
+        await expect(location.getByText("Bellver de Cerdanya, Lleida, España", { exact: true })).toBeVisible();
+        await expect(location.locator("iframe")).toHaveCount(0);
       });
 
       await test.step("US02.2.1 c6 · Una oportunidad que ha alcanzado su objetivo muestra «Financiación completada» y no se puede invertir", async () => {
