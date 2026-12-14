@@ -15,6 +15,55 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
 jobs:
+  dependency-audit:
+    name: Frontend dependency security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Audit the complete npm lockfile without installing packages
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src node:22-bookworm-slim \
+            npm audit --package-lock-only --ignore-scripts --audit-level=low --json > "$RUNNER_TEMP/dependency-audit.json"
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-dependency-audit
+          path: ${{ runner.temp }}/dependency-audit.json
+          if-no-files-found: warn
+
+  secret-scan:
+    name: Frontend secret detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan Git history with redacted output
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /src --redact --log-opts=--all --no-banner --verbose
+
+  security-analysis:
+    name: Frontend static security analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Scan application code with pinned security rules
+        run: |
+          docker run --rm --network none -v "$PWD:/src:ro" -w /src \
+            semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+            sh scripts/security-sast.sh
+
   frontend-unit-coverage:
     name: Frontend unit tests and coverage
     runs-on: ubuntu-latest
@@ -121,7 +170,7 @@ jobs:
   required-checks:
     name: Frontend required checks
     if: always()
-    needs: [frontend-unit-coverage, frontend-build]
+    needs: [frontend-unit-coverage, frontend-build, dependency-audit, secret-scan, security-analysis]
     runs-on: ubuntu-latest
     steps:
       # main only receives release/* and hotfix/*; this check is already required on main.
@@ -137,7 +186,10 @@ jobs:
       - env:
           UNIT: ${{ needs.frontend-unit-coverage.result }}
           INTEGRATION: ${{ needs.frontend-build.result }}
-        run: test "$UNIT" = success && test "$INTEGRATION" = success
+          DEPENDENCIES: ${{ needs.dependency-audit.result }}
+          SECRETS: ${{ needs.secret-scan.result }}
+          SECURITY: ${{ needs.security-analysis.result }}
+        run: test "$UNIT" = success && test "$INTEGRATION" = success && test "$DEPENDENCIES" = success && test "$SECRETS" = success && test "$SECURITY" = success
       # Avisa el panell de proves (qa-reports) perquè reculli aquesta execució quan acabi.
       # Sense el secret (forks, Dependabot) no fa res, i mai fa fallar el job.
       - name: Avisa el panell de proves
