@@ -33,9 +33,9 @@ export const catalogCard = (page: Page, title: string) =>
 
 // Llança una acció que recarrega el catàleg i espera la seva resposta: el catàleg no descarta
 // respostes antigues, així que cada pas ha d'esperar la seva abans de continuar.
-export async function catalogResponse(page: Page, action: () => Promise<unknown>) {
+export async function catalogResponse(page: Page, action: () => Promise<unknown>, matches: (url: URL) => boolean = () => true) {
   const responsePromise = page.waitForResponse(
-    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET",
+    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET" && matches(new URL(response.url())),
   );
   await action();
   const response = await responsePromise;

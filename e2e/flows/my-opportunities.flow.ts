@@ -6,9 +6,10 @@ import { listCards, SHORT_DATE, summary } from "../support/portfolio";
 import { PORTFOLIO, SEEDED_PROMOTER } from "../support/seed";
 
 // Cartera de `promotora.e2e`, en l'ordre de la pàgina. Cap flux hi compromet saldo: les xifres són fixes.
-// La pendent de revisió va primer perquè s'ordena per la data de creació (la més recent); la resta,
+// La rebutjada i la pendent van primer per la data de creació; la resta,
 // per la data de publicació, que el seed posa en l'ordre invers al dels identificadors.
 const SEEDED_CARDS = [
+  { title: PORTFOLIO.rejected, type: "Inmobiliaria", status: "Rechazada", committed: 0, target: 3_000_000, investors: "0" },
   { title: PORTFOLIO.pendingReview, type: "Empresarial", status: "Pendiente de revisión", committed: 500_000, target: 6_000_000, investors: "1" },
   { title: PORTFOLIO.realEstateInFunding, type: "Inmobiliaria", status: "En financiación", committed: 3_000_000, target: 12_000_000, investors: "2" },
   { title: PORTFOLIO.landWithoutMap, type: "Inmobiliaria", status: "En financiación", committed: 0, target: 8_000_000, investors: "0" },
@@ -54,17 +55,19 @@ export const registerMyOpportunitiesFlow = () => {
         }
       });
 
-      await test.step("US05.2 c4 · La lista va de la más reciente a la más antigua y no incluye la oportunidad rechazada", async () => {
+      await test.step("US05.2 c4 (US07.1) · La llista ordenada inclou la rebutjada amb el seu estat", async () => {
         await expect(listCards(page, "Oportunidades").getByRole("heading", { level: 3 })).toHaveText(
           SEEDED_CARDS.map((item) => item.title),
         );
-        await expect(page.getByText(PORTFOLIO.rejected)).toHaveCount(0);
+        await expect(card(PORTFOLIO.rejected).getByText("Rechazada", { exact: true })).toBeVisible();
+        await expect(card(PORTFOLIO.rejected).getByRole("link")).toHaveCount(0);
+        await expect(card(PORTFOLIO.rejected).getByRole("button")).toHaveCount(0);
       });
 
       await test.step("US05.2 c4 · Cada oportunidad muestra tipo, fecha de publicación, progreso, número de inversores y fecha límite", async () => {
         for (const item of SEEDED_CARDS) {
           const current = card(item.title);
-          const dateLabel = item.status === "Pendiente de revisión" ? "Creada el" : "Publicada el";
+          const dateLabel = item.status === "Pendiente de revisión" || item.status === "Rechazada" ? "Creada el" : "Publicada el";
 
           await expect(current.getByText(item.type, { exact: true })).toBeVisible();
           await expect(current).toContainText(new RegExp(`${dateLabel} ${SHORT_DATE.source}`, "u"));

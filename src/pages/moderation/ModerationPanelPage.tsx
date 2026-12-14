@@ -9,8 +9,8 @@ import ModerationActivities from "./ModerationActivities";
 import ModerationSectionCard from "./ModerationSectionCard";
 import { MODERATION_SECTIONS } from "./moderationSections";
 
-// Panell de moderació (US07.0): resum de les tres seccions i les activitats pendients. Les decisions
-// sobre cada oportunitat es prenen a les llistes de cada secció (US07.1, US07.2 i US07.4).
+// Panell de moderació (US07.0): resum de les seccions i les activitats pendients. Les decisions
+// sobre cada oportunitat es prenen a les llistes de cada secció (US07.1 i US07.2).
 export default function ModerationPanelPage() {
   const status = useModerationStore((state) => state.status);
   const error = useModerationStore((state) => state.error);

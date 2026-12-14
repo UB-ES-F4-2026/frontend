@@ -1,4 +1,4 @@
-import type { PendingAcquisition } from "../../src/store/useModerationStore";
+import type { ModerationOpportunityDetail, PendingAcquisition, PendingReview } from "../../src/store/useModerationStore";
 import type { BusinessOpportunityGetResponse, RealEstateOpportunityGetResponse } from "../../src/store/useOpportunityStore";
 
 // Les adquisicions del mockup.
@@ -70,3 +70,20 @@ export const businessDetail: BusinessOpportunityGetResponse = {
   business: { sector: "energy", phase: "growth", pre_investment_valuation_cents: 1_350_000_00, equity_offered: "10" },
 };
 
+// Les oportunitats pendents de revisió del mockup (US07.1).
+export const BARRI_VELL: PendingReview = {
+  id: 12, title: "Residencial del Barri Vell", type: "real_estate", promoter_legal_name: "Inversiones Mediterrània, S.L.", version: 1,
+};
+export const BIOPACK_REVIEW: PendingReview = {
+  id: 13, title: "Expansión de BioPack", type: "equity", promoter_legal_name: "BioPack Iberia, S.L.", version: 1,
+};
+
+// La fitxa de moderació d'una pendent: encara sense publicar, amb la versió actual.
+export const reviewDetail = (review: PendingReview, version = review.version): ModerationOpportunityDetail => ({
+  ...(review.type === "real_estate" ? realEstateDetail : businessDetail),
+  id: review.id,
+  title: review.title,
+  status: "draft",
+  committed_cents: 0,
+  version,
+});

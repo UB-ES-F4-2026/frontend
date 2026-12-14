@@ -651,6 +651,35 @@ describe("Mis oportunidades: accions de gestió (US06.2)", () => {
   });
 });
 
+describe("Mis oportunidades: oportunitat rebutjada (US07.1)", () => {
+  // Tal com l'envia el backend: sense publicar, amb l'aportació inicial ja retornada i no gestionable.
+  const REJECTED = opportunity({
+    id: 12,
+    title: "Residencial del Barri Vell",
+    funding_status: "rejected",
+    committed_cents: 0,
+    date_published: null,
+    created_at: "2026-11-10T10:00:00Z",
+    is_public: false,
+    can_publish_announcements: false,
+    can_manage: false,
+  });
+
+  it("es mostra «Rechazada», sense enllaç al detall ni cap acció", async () => {
+    response = { ...MOCKUP, opportunities: [REJECTED, { ...PENDING, can_manage: true }] };
+    renderPage();
+
+    const card = within(await screen.findByRole("article", { name: "Residencial del Barri Vell" }));
+    expect(card.getByText("Rechazada")).toBeInTheDocument();
+    expect(card.getByText("Creada el 10 nov 2026")).toBeInTheDocument();
+    expect(card.queryByRole("link")).not.toBeInTheDocument();
+    expect(card.queryByRole("button")).not.toBeInTheDocument();
+    // La pendent de revisió continua gestionable.
+    expect(within(screen.getByRole("article", { name: "Local comercial en Sabadell" })).getByRole("link", { name: "Editar" }))
+      .toBeInTheDocument();
+  });
+});
+
 describe("Mis oportunidades: cancel·lar una oportunitat (US06.2)", () => {
   // Gestionables: una pendent de revisió sense imports i una en finançament amb l'aportació de l'entitat.
   const LOCAL = { ...PENDING, committed_cents: 0, investors_count: 0, can_manage: true };

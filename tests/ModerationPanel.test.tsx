@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RequireAuth from "../src/components/RequireAuth";
 import ModerationPanelPage from "../src/pages/moderation/ModerationPanelPage";
-import ModerationSectionPage from "../src/pages/moderation/ModerationSectionPage";
+import PendingAcquisitionsPage from "../src/pages/moderation/PendingAcquisitionsPage";
+import PendingReviewsPage from "../src/pages/moderation/PendingReviewsPage";
 import { ApiError, fintechGet } from "../src/service/api";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { MODERATION_ERROR, useModerationStore, type ModerationSummary } from "../src/store/useModerationStore";
@@ -20,7 +21,8 @@ const get = vi.mocked(fintechGet);
 const moderator = { id: 3, email: "moderador@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: true };
 const investor = { id: 1, email: "user@example.com", created_at: "2026-10-27T10:00:00Z", is_moderator: false };
 
-// L'exemple del mockup: dues revisions, una adquisició i una campanya fallida, barrejades.
+// L'exemple del mockup: dues revisions, una adquisició i una campanya fallida, barrejades. El backend
+// encara envia les campanyes fallides, però la secció està oculta.
 const MOCKUP: ModerationSummary = {
   pending_review_count: 2,
   pending_acquisitions_count: 1,
@@ -46,9 +48,8 @@ const renderAt = (path = "/moderation") =>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/moderation" element={<RequireAuth moderator><ModerationPanelPage /></RequireAuth>} />
-        <Route path="/moderation/reviews" element={<RequireAuth moderator><ModerationSectionPage activity="pending_review" /></RequireAuth>} />
-        <Route path="/moderation/acquisitions" element={<RequireAuth moderator><ModerationSectionPage activity="pending_acquisition" /></RequireAuth>} />
-        <Route path="/moderation/failed-campaigns" element={<RequireAuth moderator><ModerationSectionPage activity="failed_campaign" /></RequireAuth>} />
+        <Route path="/moderation/reviews" element={<RequireAuth moderator><PendingReviewsPage /></RequireAuth>} />
+        <Route path="/moderation/acquisitions" element={<RequireAuth moderator><PendingAcquisitionsPage /></RequireAuth>} />
         <Route path="/my-data" element={<h1>Mi espacio simulado</h1>} />
         <Route path="/login" element={<h1>Iniciar sesión</h1>} />
         <Route path="/" element={<h1>Inicio</h1>} />
@@ -69,6 +70,8 @@ beforeEach(() => {
   useAuthStore.setState({ ...useAuthStore.getInitialState(), active_account: moderator, sessionChecked: true });
   response = MOCKUP;
   get.mockImplementation(async (url: string) => {
+    // Les llistes de cada secció, buides.
+    if (url === "/moderation/opportunities/pending" || url === "/moderation/acquisitions") return [];
     if (url !== "/moderation/summary") throw new Error(`Petició inesperada: ${url}`);
     if (response instanceof Error) throw response;
     return response;
@@ -85,40 +88,54 @@ describe("Panel de moderación: pantalla principal", () => {
     await activities().findByText("Piso en Girona");
   });
 
-  it("mostra les tres caixes, en ordre, amb el recompte de cada secció", async () => {
+  it("mostra les caixes, en ordre, amb el recompte de cada secció, sense «Campañas fallidas»", async () => {
     renderAt();
     await activities().findByText("Piso en Girona");
 
     expect(sections().getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Pendientes de revisión2",
       "Adquisiciones pendientes1",
-      "Campañas fallidas1",
     ]);
+    expect(screen.queryByText(/Campañas fallidas/)).not.toBeInTheDocument();
     expect(get).toHaveBeenCalledWith("/moderation/summary", expect.anything());
   });
 
-  it("«Actividades pendientes» barreja les tres categories i identifica l'oportunitat i el tipus", async () => {
+  it("«Actividades pendientes» barreja les categories i identifica l'oportunitat i el tipus", async () => {
     renderAt();
     await activities().findByText("Piso en Girona");
 
     expect(activities().getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Piso en GironaPendiente de revisión",
       "Local en MadridAdquisición pendiente",
-      "Expansión de BioPackCampaña fallida",
       "Viviendas en TarragonaPendiente de revisión",
     ]);
+  });
+
+  it("«Actividades pendientes» no mostra les campanyes fallides", async () => {
+    renderAt();
+    await activities().findByText("Piso en Girona");
+
+    expect(activities().queryByText("Expansión de BioPack")).not.toBeInTheDocument();
+    expect(activities().queryByText("Campaña fallida")).not.toBeInTheDocument();
+  });
+
+  it("amb només campanyes fallides, «Actividades pendientes» mostra que no n'hi ha cap", async () => {
+    response = { ...EMPTY, failed_campaigns_count: 1, activities: [MOCKUP.activities[2]] };
+    renderAt();
+
+    expect(await activities().findByText("No hay tareas pendientes de moderación.")).toBeInTheDocument();
   });
 
   it("no mostra cap recompte total redundant", async () => {
     renderAt();
     await activities().findByText("Piso en Girona");
 
-    expect(screen.queryByText("4")).not.toBeInTheDocument();
+    expect(screen.queryByText("3")).not.toBeInTheDocument();
   });
 });
 
 describe("Panel de moderación: sense tasques pendents", () => {
-  it("les tres caixes mostren 0 i «Actividades pendientes» mostra el missatge", async () => {
+  it("les caixes mostren 0 i «Actividades pendientes» mostra el missatge", async () => {
     response = EMPTY;
     renderAt();
 
@@ -126,7 +143,6 @@ describe("Panel de moderación: sense tasques pendents", () => {
     expect(sections().getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Pendientes de revisión0",
       "Adquisiciones pendientes0",
-      "Campañas fallidas0",
     ]);
   });
 
@@ -136,9 +152,9 @@ describe("Panel de moderación: sense tasques pendents", () => {
     renderAt();
     await activities().findByText("No hay tareas pendientes de moderación.");
 
-    await u.click(box("Campañas fallidas"));
+    await u.click(box("Pendientes de revisión"));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Campañas fallidas" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Pendientes de revisión" })).toBeInTheDocument();
   });
 });
 
@@ -146,7 +162,6 @@ describe("Panel de moderación: navegació", () => {
   it.each([
     ["Pendientes de revisión", "/moderation/reviews"],
     ["Adquisiciones pendientes", "/moderation/acquisitions"],
-    ["Campañas fallidas", "/moderation/failed-campaigns"],
   ])("la caixa «%s» porta a la seva llista", async (title, to) => {
     const u = user();
     renderAt();
@@ -161,7 +176,6 @@ describe("Panel de moderación: navegació", () => {
   it.each([
     ["Piso en Girona", "/moderation/reviews"],
     ["Local en Madrid", "/moderation/acquisitions"],
-    ["Expansión de BioPack", "/moderation/failed-campaigns"],
   ])("l'activitat «%s» porta a la llista de la seva secció", async (title, to) => {
     const u = user();
     renderAt();
@@ -200,7 +214,6 @@ describe("Panel de moderación: càrrega i errors", () => {
     expect(sections().getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Pendientes de revisión",
       "Adquisiciones pendientes",
-      "Campañas fallidas",
     ]);
   });
 
@@ -230,7 +243,7 @@ describe("Panel de moderación: càrrega i errors", () => {
 });
 
 describe("Panel de moderación: permisos", () => {
-  it.each(["/moderation", "/moderation/reviews", "/moderation/acquisitions", "/moderation/failed-campaigns"])(
+  it.each(["/moderation", "/moderation/reviews", "/moderation/acquisitions"])(
     "un compte que no és moderador no pot consultar %s",
     (route) => {
       useAuthStore.setState({ active_account: investor });

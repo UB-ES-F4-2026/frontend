@@ -11,7 +11,7 @@ GitHub Actions se ejecuta en cada push y en cada PR a `main`. Construye la image
 | PR hacia `dev` o `release/*` | E2E de Playwright (`e2e-playwright.yml`) | No: la PR sale en rojo, pero `dev` y `release/*` no tienen checks obligatorios |
 | PR hacia `main` | ESLint, tipos, build, tests, origen de la PR y E2E | Sí, «Frontend required checks» (todo menos los E2E). Los E2E salen en rojo si fallan, pero no son obligatorios |
 
-- Los E2E usan el backend de la misma rama que el destino de la PR (`dev`, `release/x.y` o `main`). En una PR de `release/*` o `hotfix/*` hacia `main`, si el backend tiene una rama con el mismo nombre, usan esa: es la combinación que se desplegará. Si el backend no tiene la rama necesaria, fallan con un mensaje que lo indica.
+- Els E2E proven la branca homònima del backend, si existeix, en les PR de `feat/*` cap a `dev` i de `release/*` o `hotfix/*` cap a `main`. Així es valida la combinació que s'integrarà. En la resta de casos, o sense feature homònima, proven la branca de destí (`dev`, `release/x.y` o `main`). Si aquesta tampoc existeix, fallen explícitament. Després dels merges, les execucions de `dev` proven `dev` contra `dev`.
 - A `main` solo se llega desde `release/*` o `hotfix/*`. Una PR de `dev` directamente a `main` falla: hay que crear `release/x.y` desde `dev`.
 - Un hotfix sale de `main` y, después de fusionarlo, se lleva también a `dev` con una PR desde `hotfix/*`. Si no, la siguiente release lo desharía.
 - Proteger `dev` y `release/*` con checks obligatorios requiere permisos de administrador del repositorio, que el equipo no tiene.
