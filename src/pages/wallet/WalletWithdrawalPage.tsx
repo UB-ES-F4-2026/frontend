@@ -119,14 +119,6 @@ export default function WalletWithdrawalPage() {
           <p className="mt-2 text-muted">El importe se transferirá a la cuenta bancaria que indiques.</p>
         </div>
 
-        {/* Avís de la US 04.3: la retirada és simulada i no mou diners reals. */}
-        <Alert status="default">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>Entorno de simulación: no se realizará ninguna transferencia real.</Alert.Description>
-          </Alert.Content>
-        </Alert>
-
         <Card className="gap-0 p-5 shadow-sm sm:p-6">
           {review ? (
             <WithdrawalConfirmation

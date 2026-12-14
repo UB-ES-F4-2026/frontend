@@ -4,6 +4,7 @@ import { loginThroughUi, logoutThroughUi } from "../support/accounts";
 import { eur } from "../support/money";
 import { openMySpaceSection } from "../support/my-space";
 import { expectWalletBalance, openMyBalance } from "../support/pages";
+import { factValue, summary } from "../support/portfolio";
 import {
   DISTRIBUTION_INVESTOR_WALLET as INVESTOR_WALLET,
   DISTRIBUTION_PROMOTER_WALLET as PROMOTER_WALLET,
@@ -284,6 +285,21 @@ export const registerDistributeFundsFlow = () => {
           await expect(article).toContainText(`Has recibido ${eur(INVESTOR_SHARE)}.`);
           await investor.getByRole("link", { name: "Volver a notificaciones" }).click();
           await expect(rows).not.toContainText("Sin leer.");
+        });
+
+        await test.step("US08.3 CA1–CA3 · El reparto nuevo aparece una sola vez en la inversión y el total recibido, separado de las reservas", async () => {
+          await openMySpaceSection(investor, "Mis inversiones");
+          const completed = card(investor, set.completed);
+          await expect(completed).toHaveCount(1);
+          await expect(factValue(completed, "Total recibido")).toHaveText(eur(INVESTOR_SHARE));
+          await expect(factValue(completed, "Invertido")).toHaveText(eur(80_000));
+          await expect(completed.getByRole("region", { name: "Repartos recibidos", exact: true }).getByRole("cell")).toHaveText([
+            /\d{4}, \d{2}:\d{2}$/, eur(INVESTOR_SHARE),
+          ]);
+          await expect(summary(investor).getByRole("definition")).toHaveText([eur(80_000), eur(INVESTOR_SHARE), eur(80_000)]);
+          await expect(card(investor, set.pendingAcquisition).getByRole("region", { name: "Repartos recibidos", exact: true })).toHaveCount(0);
+          await investor.reload();
+          await expect(factValue(completed, "Total recibido")).toHaveText(eur(INVESTOR_SHARE));
         });
 
         await test.step("US08.1 c5 · La inversora tiene su parte en el saldo disponible y la puede retirar", async () => {
