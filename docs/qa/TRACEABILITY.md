@@ -58,6 +58,18 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow` | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
 | US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
 
+### BUG08 · Desplaçament en obrir una oportunitat (#178)
+
+| Criteri | Funcional | Integració |
+|---|---|---|
+| CA1 · El detall comença a dalt des d'un catàleg desplaçat | `opportunity-scroll.flow`: posició real del catàleg superior a 100 px i detall a 0 px | `Opportunities.integration`: composició arrel amb `ScrollRestoration` |
+| CA2 · Tant immobiliàries com empresarials | Mateix flux, amb les dues oportunitats de referència i amplades de 375 i 1280 px | Mateixa prova parametritzada per tipus |
+| CA3 · Regressió funcional | Quatre casos independents, sense escriptures ni simulacions del navegador o de l'API | Complementa la prova de jsdom, que no disposa de geometria real |
+| Enrere · Recuperar la posició anterior del catàleg | Mateixos quatre casos: baixar pel detall, tornar amb l'historial i comparar la posició amb un marge de 2 px | Tornada amb `router.navigate(-1)` |
+
+La recàrrega completa del catàleg queda fora d'aquest bug; el flux comprova
+la navegació dins de l'aplicació i el botó Enrere del navegador.
+
 ## Saldo
 
 | Història | Criteris | Funcional | Integració | Unitària |
