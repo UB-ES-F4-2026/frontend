@@ -442,7 +442,7 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 | c1 | Sí | **Completa** · `Header.test.tsx` › no l’ofereix als visitants ni als comptes sense entitat promotora (+1) | **Parcial** · `Login.integration.test.tsx` › un compte %s (+2) | **Parcial** · `my-opportunities.flow.ts` › US05.2 c1 · La entidad promotora tiene el enlace «Mis oportunidades… (+1) |
 | c2 | Sí | **Completa** · `App.test.tsx` › a un compte sense entitat promotora que obre %s li mostra l'avís am… (+1) | **Completa** · `PrivateRoutes.integration.test.tsx` › un compte sense entitat promotora veu l'avís a %s i no es demana ca… (+2) | **Completa** · `my-opportunities.flow.ts` › US05.2 c2 · Sin entidad promotora, la dirección muestra «Sección so… (+1) |
 | c3 | Sí | **Parcial** · `MyOpportunities.test.tsx` › mostra el capital compromès, les publicades, les que estan en finan… | **Completa** · `test_promoter_opportunities.py` › test_summary_adds_up_the_published_opportunities (+1) | **Completa** · `my-opportunities.flow.ts` › US05.2 c3 · El resumen muestra «Capital comprometido», «Oportunidad… (+1) |
-| c4 | Sí | **Completa** · `MyOpportunities.test.tsx` › mostra el tipus, la data de publicació, l'estat, el progrés, els in… (+1) | **Completa** · `test_promoter_opportunities.py` › test_each_opportunity_carries_the_data_shown_in_the_list (+2) | **Completa** · `my-opportunities.flow.ts` › US05.2 c4 · La lista va de la más reciente a la más antigua y no in… (+2) |
+| c4 | Sí | **Completa** · `MyOpportunities.test.tsx` › mostra el tipus, la data de publicació, l'estat, el progrés, els in… (+1) | **Completa** · `test_promoter_opportunities.py` › test_each_opportunity_carries_the_data_shown_in_the_list (+2) | **Completa** · `my-opportunities.flow.ts` › US05.2 c4 · La lista va de la más reciente a la más antigua e incl… (+2) |
 | c5 | Sí | **Completa** · `MyOpportunities.test.tsx` › «%s» continua a la llista amb l'indicador «%s» (+1) | **Parcial** · `test_promoter_opportunities.py` › test_funded_expired_and_closed_opportunities_stay_listed | **Completa** · `my-opportunities.flow.ts` › US05.2 c5 · Las oportunidades financiadas, vencidas y cerradas sigu… |
 | c6 | Sí | **Completa** · `MyOpportunities.test.tsx` › el títol obre el detall immobiliari (+1) | **Parcial** · `test_promoter_opportunities.py` › test_funded_expired_and_closed_opportunities_stay_listed | **Completa** · `my-opportunities.flow.ts` › US05.2 c6 · El título abre el detalle de la oportunidad; la pendien… |
 | c7 | Sí | **Completa** · `MyOpportunities.test.tsx` › mostra «Aún no has publicado ninguna oportunidad» sense resum ni ll… (+1) | **Completa** · `PrivateRoutes.integration.test.tsx` › un compte amb entitat promotora entra a «Mis oportunidades» i la pà… (+1) | **Completa** · `my-opportunities.flow.ts` › US05.2 c7 · Una entidad promotora sin oportunidades ve «Aún no has … |
@@ -642,8 +642,38 @@ La menció «Decisió pendent» de l’exportació de Trello no reflecteix aques
 | c12 · Desplaçament dins del detall | `PendingAcquisitions.test.tsx`; E2E CA2 comprova la consulta en mòbil i escriptori |
 
 La història inclou la infraestructura del panell de US07.0 necessària per accedir
-a adquisicions i tornar al resum. Les llistes de revisió i campanyes fallides
-continuen provisionals i corresponen a US07.1 i US07.4; no es donen per completades.
+a adquisicions i tornar al resum. La llista de revisió és de la US07.1 (vegeu-ne
+la secció); «Campañas fallidas» queda oculta fins a la US07.4.
+
+## US07.1 · Revisar i aprovar oportunitats (#177)
+
+B és `test_opportunity_review_integration.py` del backend si no s'indica cap
+altre fitxer.
+
+| Criteri | Funcional `review-opportunities.flow.ts` | Integració i unitàries |
+|---|---|---|
+| c1 · Llista des del panell amb «Aprobar» i «Rechazar»; sense resoltes ni cancel·lades | c1 · «Mi espacio» → panell → llista, columnes, files pròpies; la cancel·lada no hi surt | F `PendingReviews.test.tsx`, `PendingReviews.integration.test.tsx` · B llista i estats exclosos |
+| c2 · Llista buida | — (depèn de l'estat global) | F `PendingReviews.test.tsx`, `PendingReviews.integration.test.tsx` |
+| c3 · Fitxa superposada de consulta | c3 · mòbil i escriptori, sense accions, tancament a la llista | F `PendingReviews.test.tsx` · B fitxa amb `version` |
+| c4 · Confirmació i «Cancelar» | c4 · textos de les dues confirmacions; «Cancelar» la deixa pendent | F `PendingReviews.test.tsx`, `PendingReviews.integration.test.tsx` (cap petició en cancel·lar) |
+| c5 · Aprovar: llista, catàleg, «Mis oportunidades» i aportació inicial | c5 · avís, catàleg amb l'aportació comptada un cop, «En financiación» i «Mi saldo» | F `PendingReviews.integration.test.tsx` (una sola petició amb `version`) · B aprovació i aportació conservada |
+| c6 · Rebutjar: fora del catàleg, «Rechazada» i retorn de l'aportació | c6 · avís, detall `404`, catàleg, «Rechazada» sense accions i «Mi saldo» | F `MyOpportunities.test.tsx` (US07.1) · B rebuig i retorn d'un sol cop, `test_promoter_opportunities.py` |
+| c7 · Tornar al panell: recompte, activitats i indicador | c7 · recompte de la resposta del panell, activitats i indicador de «Mi espacio» | F `PendingReviews.test.tsx`, `ModerationPanel.test.tsx`, `MySpaceLayout.test.tsx`, `useModerationStore.test.ts` · B panell |
+| c8 · Ja no està pendent | c8 · l'entitat la cancel·la amb la confirmació oberta | F `PendingReviews.integration.test.tsx` (`not_pending`) · B decisions simultànies i cancel·lació concurrent |
+| c9 · Ha canviat | c9 · edició de l'entitat, avís, llista actualitzada i decisió amb la versió nova | F `PendingReviews.integration.test.tsx` (`opportunity_changed`), `useModerationStore.test.ts` (versió de la fitxa) · B versió i edició concurrent |
+| c10 · Termini vençut | — (rellotge) | F `PendingReviews.integration.test.tsx` (`deadline_passed`) · B termini vençut, `test_opportunity_review_unit.py` |
+| c11 · Errors de càrrega i de desar | — (cal que falli l'API) | F `PendingReviews.test.tsx`, `PendingReviews.integration.test.tsx` (`500`, `422` i «Reintentar») |
+| c12 · Accés restringit | c12 · visitant al login, compte sense rol a l'inici, API `403` i cap accés des de «Mi espacio» | F `App.test.tsx`, `PendingReviews.integration.test.tsx` (`401` i `403`) · B permisos |
+
+Cada intent registra la seva entitat promotora, amb saldo propi, i hi crea les
+oportunitats per l'API de creació. La moderadora del seed només decideix sobre
+aquestes oportunitats; no toca les del seed. El flux no fixa recomptes globals:
+compara el recompte amb la resposta del panell.
+
+«Campañas fallidas» queda oculta fins a la US07.4: el panell, «Actividades
+pendientes» i l'indicador de «Mi espacio» només compten les revisions i les
+adquisicions (`ModerationPanel.test.tsx`, `MySpaceLayout.test.tsx`,
+`useModerationStore.test.ts`, `App.test.tsx`).
 
 
 ## US06.3 · Publicació i recepció després de la integració amb dev

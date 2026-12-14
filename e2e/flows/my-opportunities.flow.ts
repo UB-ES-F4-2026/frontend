@@ -6,9 +6,12 @@ import { listCards, SHORT_DATE, summary } from "../support/portfolio";
 import { PORTFOLIO, SEEDED_PROMOTER } from "../support/seed";
 
 // Cartera de `promotora.e2e`, en l'ordre de la pàgina. Cap flux hi compromet saldo: les xifres són fixes.
-// La pendent de revisió va primer perquè s'ordena per la data de creació (la més recent); la resta,
-// per la data de publicació, que el seed posa en l'ordre invers al dels identificadors.
+// La rebutjada i la pendent de revisió van primer perquè, sense data de publicació, s'ordenen per la de
+// creació (les més recents; el seed crea la rebutjada després). La resta, per la data de publicació,
+// que el seed posa en l'ordre invers al dels identificadors. Des de la US07.1 (c6) la rebutjada surt a
+// la llista com a «Rechazada».
 const SEEDED_CARDS = [
+  { title: PORTFOLIO.rejected, type: "Inmobiliaria", status: "Rechazada", committed: 0, target: 3_000_000, investors: "0" },
   { title: PORTFOLIO.pendingReview, type: "Empresarial", status: "Pendiente de revisión", committed: 500_000, target: 6_000_000, investors: "1" },
   { title: PORTFOLIO.realEstateInFunding, type: "Inmobiliaria", status: "En financiación", committed: 3_000_000, target: 12_000_000, investors: "2" },
   { title: PORTFOLIO.landWithoutMap, type: "Inmobiliaria", status: "En financiación", committed: 0, target: 8_000_000, investors: "0" },
@@ -54,17 +57,16 @@ export const registerMyOpportunitiesFlow = () => {
         }
       });
 
-      await test.step("US05.2 c4 · La lista va de la más reciente a la más antigua y no incluye la oportunidad rechazada", async () => {
+      await test.step("US05.2 c4 · La lista va de la más reciente a la más antigua e incluye la rechazada (US07.1 c6)", async () => {
         await expect(listCards(page, "Oportunidades").getByRole("heading", { level: 3 })).toHaveText(
           SEEDED_CARDS.map((item) => item.title),
         );
-        await expect(page.getByText(PORTFOLIO.rejected)).toHaveCount(0);
       });
 
       await test.step("US05.2 c4 · Cada oportunidad muestra tipo, fecha de publicación, progreso, número de inversores y fecha límite", async () => {
         for (const item of SEEDED_CARDS) {
           const current = card(item.title);
-          const dateLabel = item.status === "Pendiente de revisión" ? "Creada el" : "Publicada el";
+          const dateLabel = item.status === "Pendiente de revisión" || item.status === "Rechazada" ? "Creada el" : "Publicada el";
 
           await expect(current.getByText(item.type, { exact: true })).toBeVisible();
           await expect(current).toContainText(new RegExp(`${dateLabel} ${SHORT_DATE.source}`, "u"));
@@ -95,9 +97,12 @@ export const registerMyOpportunitiesFlow = () => {
         }
       });
 
-      await test.step("US05.2 c6 · El título abre el detalle de la oportunidad; la pendiente de revisión no tiene enlace", async () => {
+      await test.step("US05.2 c6 · El título abre el detalle de la oportunidad; la pendiente de revisión y la rechazada no tienen enlace", async () => {
         await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: PORTFOLIO.pendingReview, exact: true })).toHaveCount(0);
         await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: "Editar", exact: true })).toBeVisible();
+        // La decisió és definitiva (US07.1): la rebutjada no té detall ni accions de gestió.
+        await expect(card(PORTFOLIO.rejected).getByRole("link")).toHaveCount(0);
+        await expect(card(PORTFOLIO.rejected).getByRole("button", { name: "Cancelar oportunidad" })).toHaveCount(0);
 
         await card(PORTFOLIO.realEstateInFunding)
           .getByRole("link", { name: PORTFOLIO.realEstateInFunding })
