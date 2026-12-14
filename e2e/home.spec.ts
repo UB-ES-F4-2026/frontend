@@ -15,6 +15,7 @@ import { registerWalletWithdrawalFlow } from "./flows/wallet-withdrawal.flow";
 import { registerWalletDepositFlow } from "./flows/wallet-deposit.flow";
 import { registerSessionFlow } from "./flows/session.flow";
 import { registerCatalogFlow } from "./flows/catalog.flow";
+import { registerOpportunityScrollFlow } from "./flows/opportunity-scroll.flow";
 import { registerBusinessDetailFlow } from "./flows/business-detail.flow";
 import { registerRealEstateDetailFlow } from "./flows/real-estate-detail.flow";
 import { registerPromoterRegistrationFlow } from "./flows/promoter-registration.flow";
@@ -45,6 +46,7 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
 
   // Catàleg i detall
   registerCatalogFlow();
+  registerOpportunityScrollFlow();
   registerOpportunityGalleryFlow();
   registerSavedOpportunitiesFlow();
   registerRealEstateInvestmentFlow();
