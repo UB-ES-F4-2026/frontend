@@ -3,6 +3,7 @@ import { Button } from "@heroui/react";
 import { formatEuroCents } from "../../service/money";
 import type { Investment } from "../../store/useInvestmentStore";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
+import { originState } from "../opportunities/common/opportunityOrigin";
 import { detailPath, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { commitmentLabel, formatEstimatedEquity } from "./investmentFormat";
 
@@ -29,7 +30,7 @@ export default function InvestmentCard({
         <h3 id={titleId} className="text-lg font-semibold text-foreground wrap-break-word">
           {opportunity.is_public ? (
             // També obre el detall de les que ja no surten al catàleg (finançades, vençudes, tancades).
-            <Link to={detailPath(opportunity)} className="underline underline-offset-4 hover:text-warning">
+            <Link to={detailPath(opportunity)} state={originState("/my-investments")} className="underline underline-offset-4 hover:text-warning">
               {opportunity.title}
             </Link>
           ) : (

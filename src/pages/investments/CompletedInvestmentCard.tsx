@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { formatEuroCents } from "../../service/money";
 import type { CompletedInvestment } from "../../store/useInvestmentStore";
 import FundingStatusChip from "../opportunities/common/FundingStatusChip";
+import { originState } from "../opportunities/common/opportunityOrigin";
 import { detailPath, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import InvestmentEntries from "./InvestmentEntries";
 import { completedLabel, formatEstimatedEquity } from "./investmentFormat";
@@ -24,7 +25,7 @@ export default function CompletedInvestmentCard({ investment }: { investment: Co
       <div className="flex min-w-0 flex-col gap-2">
         <h3 id={titleId} className="text-lg font-semibold text-foreground wrap-break-word">
           {opportunity.is_public ? (
-            <Link to={detailPath(opportunity)} className="underline underline-offset-4 hover:text-warning">
+            <Link to={detailPath(opportunity)} state={originState("/my-investments")} className="underline underline-offset-4 hover:text-warning">
               {opportunity.title}
             </Link>
           ) : (

@@ -3,6 +3,7 @@ import { Button, buttonVariants } from "@heroui/react";
 import type { PromoterOpportunity } from "../../store/useOpportunityStore";
 import Icon from "../opportunities/common/OpportunityIcon";
 import OpportunityProgress from "../opportunities/common/OpportunityProgress";
+import { originState } from "../opportunities/common/opportunityOrigin";
 import { detailPath, formatShortDate, TYPE_LABELS } from "../opportunities/common/opportunityStatus";
 import { PRIMARY } from "./create/formStyles";
 import DistributionHistory from "./DistributionHistory";
@@ -32,7 +33,7 @@ export default function MyOpportunityCard({ opportunity, onCancel, onPublishAnno
       <div className="flex min-w-0 flex-col gap-2">
         <h3 id={titleId} className="text-lg font-semibold text-foreground wrap-break-word">
           {opportunity.is_public ? (
-            <Link to={detailPath(opportunity)} className="underline underline-offset-4 hover:text-warning">
+            <Link to={detailPath(opportunity)} state={originState("/my-opportunities")} className="underline underline-offset-4 hover:text-warning">
               {opportunity.title}
             </Link>
           ) : (

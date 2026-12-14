@@ -1,7 +1,8 @@
 import { Card } from "@heroui/react";
 import { Opportunity } from "../../../store/useOpportunityStore";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import SaveOpportunityButton from "./SaveOpportunityButton";
+import { originState } from "./opportunityOrigin";
 import { FUNDING_STATUS_LABELS } from "./opportunityStatus";
 
 const eur = new Intl.NumberFormat("es-ES", {
@@ -23,12 +24,14 @@ const OpportunityCard = ({opportunity} : OpportunityCardProps) => {
     const progress = opportunity.target_amount_cents > 0 
         ? Math.min(100, (opportunity.committed_cents / opportunity.target_amount_cents) * 100) : 0;
     const navigate = useNavigate();
+    // La targeta és al catàleg i a «Oportunidades guardadas»: el detall ha de tornar a la pantalla actual.
+    const { pathname } = useLocation();
 
     const opportunityType = opportunity.type;
     const opportunityPrefix = opportunityType === "real_estate" ? "real-estate" : "equity";
 
     const handleOpportunityClick = () => {
-        navigate(`/opportunities/${opportunityPrefix}/${opportunity.id}`);
+        navigate(`/opportunities/${opportunityPrefix}/${opportunity.id}`, { state: originState(pathname) });
     }
     
     return (
