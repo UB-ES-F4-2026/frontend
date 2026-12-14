@@ -1,7 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, ScrollRestoration } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../src/app/App";
+import SessionManager from "../src/components/SessionManager";
 import Login from "../src/pages/auth/Login";
 import Opportunities from "../src/pages/opportunities/Opportunities";
 import BusinessDetail from "../src/pages/opportunities/business/BusinessDetail";
@@ -371,6 +373,54 @@ describe("Catàleg d'oportunitats: de la targeta al detall segons el tipus i la 
     expect(screen.getByText("Características del inmueble")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
+  });
+});
+
+// #178: la mateixa composició que src/main.tsx, capçalera inclosa. La finestra de jsdom no es
+// desplaça: scrollTo i scrollY llegeixen i escriuen una posició que controla el test.
+describe("#178 · el detall obert des del catàleg desplaçat comença a dalt de tot", () => {
+  const scrollYDescriptor = Object.getOwnPropertyDescriptor(window, "scrollY")!;
+  let position = 0;
+
+  beforeEach(() => {
+    position = 0;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => position });
+    vi.spyOn(window, "scrollTo").mockImplementation(((_x: number, y: number) => { position = y; }) as typeof window.scrollTo);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, "scrollY", scrollYDescriptor);
+  });
+
+  it.each([
+    ["immobiliària", piso, pisoDetail],
+    ["empresarial", cervecera, cerveceraDetail],
+  ])("oportunitat %s", async (_type, item, detail) => {
+    const { id, title } = item();
+    serve({
+      "GET /api/auth/me": () => jsonResponse({ detail: "Invalid or missing session" }, 401),
+      "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]),
+      [`GET /api/opportunities/${id}`]: () => jsonResponse(detail()),
+    });
+    const user = userEvent.setup({ delay: null });
+    const router = createMemoryRouter(
+      [{ path: "*", element: <><ScrollRestoration /><SessionManager /><App /></> }],
+      { initialEntries: ["/opportunities"] },
+    );
+    render(<RouterProvider router={router} />);
+
+    const card = await screen.findByText(title);
+    position = 1800; // l'usuari ha baixat pel catàleg
+    await user.click(card);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(window.scrollY).toBe(0);
+
+    // «Enrere» torna el catàleg on era.
+    await act(async () => { await router.navigate(-1); });
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(window.scrollY).toBe(1800);
   });
 });
 
