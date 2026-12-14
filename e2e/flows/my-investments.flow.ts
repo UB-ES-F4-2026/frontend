@@ -51,14 +51,16 @@ export const registerMyInvestmentsFlow = () => {
         await expect(page.getByText(/simulación/i)).toHaveCount(0);
       });
 
-      await test.step("US05.1 c2 · El resumen muestra «Total comprometido», «Inversiones» y «En financiación», y el total coincide con el saldo comprometido", async () => {
+      await test.step("US05.1 c2 actualitzat per US08.3 · Capital invertido, Total recibido y Compromisos reservados sin mezclar reservas con inversiones completadas", async () => {
         await expect(summary(page).getByRole("term")).toHaveText([
-          "Total comprometido",
-          "Inversiones",
-          "En financiación",
+          "Capital invertido",
+          "Total recibido",
+          "Compromisos reservados",
         ]);
         // El total és el mateix import que «Saldo comprometido» a «Mi saldo» (pas anterior).
-        await expect(summary(page).getByRole("definition")).toHaveText([eur(COMMITTED), "5", "3"]);
+        await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(COMMITTED)]);
+        await expect(cards()).toHaveCount(5);
+        await expect(page.getByRole("region", { name: "Repartos recibidos", exact: true })).toHaveCount(0);
       });
 
       await test.step("US05.1 c3 · La lista va de la más reciente a la más antigua y repite la oportunidad con dos inversiones", async () => {
@@ -168,8 +170,8 @@ export const registerMyInvestmentsFlow = () => {
         await expect(page).toHaveURL(/\/my-investments$/);
       });
 
-      await test.step("US05.1 c6 · La inversión en la oportunidad propia muestra «Pendiente de revisión», sin enlace, y cuenta en el total pero no en «En financiación»", async () => {
-        await expect(summary(page).getByRole("definition")).toHaveText([eur(INITIAL), "1", "0"]);
+      await test.step("US05.1 c6 · La aportación propia pendiente de revisión cuenta solo como compromiso reservado, sin enlace", async () => {
+        await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(INITIAL)]);
 
         const card = page.getByRole("article", { name: PORTFOLIO.pendingReview, exact: true });
         await expect(card.getByText("Pendiente de revisión", { exact: true })).toBeVisible();
