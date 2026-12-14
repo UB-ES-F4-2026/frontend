@@ -46,9 +46,7 @@ export async function catalogResponse(page: Page, action: () => Promise<unknown>
 export async function searchCatalog(page: Page, term: string) {
   const field = page.getByLabel("Buscar por nombre");
   await field.fill(term);
-  // La consulta inicial pot continuar en curs (StrictMode): només compta la resposta de la cerca.
-  return catalogResponse(page, () => page.getByRole("button", { name: "Buscar" }).click(),
-    (url) => (url.searchParams.get("name") ?? "") === term);
+  return catalogResponse(page, () => page.getByRole("button", { name: "Buscar" }).click());
 }
 
 // Obre el detall com ho fa l'usuari: cerca el títol al catàleg i prem la targeta.

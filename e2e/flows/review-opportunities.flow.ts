@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createAccount, loginThroughUi, mainNav, uniqueSuffix } from "../support/accounts";
 import { openMySpace } from "../support/my-space";
-import { catalogResponse, expectWalletBalance, openMyBalance, searchCatalog } from "../support/pages";
+import { catalogResponse, expectWalletBalance, openMyBalance } from "../support/pages";
 import { SEEDED_INVESTOR, SEEDED_MODERATOR } from "../support/seed";
 import { PNG_1X1, openMyOpportunities } from "../support/wizard";
 
@@ -37,6 +37,14 @@ const reviewsTable = (page: Page) => page.getByRole("table", { name: "Pendientes
 const reviewRow = (page: Page, title: string) => reviewsTable(page).getByRole("row").filter({
   has: page.getByRole("button", { name: title, exact: true }),
 });
+
+// Comprova la publicació d'una proposta concreta, sense confondre'n la cerca amb la lectura inicial.
+async function searchReviewed(page: Page, title: string) {
+  await expect(page.getByRole("heading", { level: 1, name: "Oportunidades", exact: true })).toBeVisible();
+  await page.getByLabel("Buscar por nombre").fill(title);
+  return catalogResponse(page, () => page.getByRole("button", { name: "Buscar", exact: true }).click(),
+    (url) => url.searchParams.get("name") === title);
+}
 
 export const registerReviewOpportunitiesFlow = () => {
   test.describe("US07.1 · Revisar i decidir propostes pròpies del flux", () => {
@@ -161,10 +169,10 @@ export const registerReviewOpportunitiesFlow = () => {
 
           await test.step("US07.1 backend #188 CA5–CA6 · Només l'aprovada és al catàleg públic", async () => {
             await catalogResponse(page, () => mainNav(page).getByRole("link", { name: "Oportunidades", exact: true }).click());
-            const published = await searchCatalog(page, approvedTitle);
+            const published = await searchReviewed(page, approvedTitle);
             expect(published.items.map((item) => item.title)).toEqual([approvedTitle]);
             expect(published.items[0].committed_cents).toBe(APPROVED_INITIAL);
-            const rejectedSearch = await searchCatalog(page, rejectedTitle);
+            const rejectedSearch = await searchReviewed(page, rejectedTitle);
             expect(rejectedSearch.items).toEqual([]);
             expect((await page.request.get(`/api/opportunities/${rejected.id}`)).status()).toBe(404);
             await expect(page.getByText("No se encontraron oportunidades que coincidan con los criterios de búsqueda.")).toBeVisible();
