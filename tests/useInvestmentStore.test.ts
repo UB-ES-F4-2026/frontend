@@ -5,12 +5,16 @@ import {
   RETIRE_ERROR,
   RETIRE_NOT_ALLOWED,
   useInvestmentStore,
+  type CompletedInvestment,
   type Investment,
   type InvestmentOpportunity,
   type Investments,
 } from "../src/store/useInvestmentStore";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useWalletStore } from "../src/store/useWalletStore";
+
+// Part del resum de qui no té cap inversió completada.
+const NO_INVESTMENTS = { total_invested_cents: 0, total_received_cents: 0 };
 
 // Conservem ApiError real, però cap test arriba a la xarxa.
 vi.mock("../src/service/api", async (importOriginal) => ({
@@ -53,8 +57,40 @@ const BIOPACK = investment(
   { id: 44, title: "Expansión de BioPack", type: "equity", target_amount_cents: 50_000_000, committed_cents: 10_000_000 },
 );
 const LOADED: Investments = {
-  summary: { total_committed_cents: 250_000, commitments_count: 3, in_funding_count: 3 },
+  summary: { total_committed_cents: 250_000, commitments_count: 3, in_funding_count: 3, ...NO_INVESTMENTS },
   commitments: [GIRONA_500, GIRONA_1000, BIOPACK],
+  investments: [],
+};
+
+// US08.3: una inversió completada amb dues aportacions i dos repartiments rebuts.
+const POBLENOU: CompletedInvestment = {
+  opportunity: {
+    id: 34,
+    title: "Residencial Poblenou",
+    type: "real_estate",
+    funding_status: "funded",
+    target_amount_cents: 6_000_000,
+    committed_cents: 6_000_000,
+    deadline: "2026-11-30T23:00:00Z",
+    is_public: true,
+  },
+  completed_at: "2026-11-01T10:00:00Z",
+  estimated_equity: null,
+  invested_cents: 200_000,
+  received_cents: 3_100,
+  contributions: [
+    { id: 22, amount_cents: 50_000, created_at: "2026-10-12T09:15:00Z" },
+    { id: 19, amount_cents: 150_000, created_at: "2026-10-03T17:40:00Z" },
+  ],
+  distributions: [
+    { id: 13, amount_cents: 1_550, created_at: "2026-12-01T09:30:00Z" },
+    { id: 12, amount_cents: 1_550, created_at: "2026-11-03T16:00:00Z" },
+  ],
+};
+const WITH_COMPLETED: Investments = {
+  ...LOADED,
+  summary: { ...LOADED.summary, total_invested_cents: 200_000, total_received_cents: 3_100 },
+  investments: [POBLENOU],
 };
 
 // Resposta del backend en retirar l'aportació de 500,00 € de «Piso en Girona».
@@ -98,6 +134,32 @@ describe("useInvestmentStore.fetchInvestments", () => {
     expect(useInvestmentStore.getState()).toMatchObject({ status: "success", investments: LOADED });
   });
 
+  it("carrega els compromisos reservats i les inversions completades amb els imports rebuts", async () => {
+    get.mockResolvedValueOnce(WITH_COMPLETED);
+
+    await useInvestmentStore.getState().fetchInvestments();
+
+    expect(get).toHaveBeenCalledExactlyOnceWith("/me/commitments", expect.anything());
+    expect(useInvestmentStore.getState()).toMatchObject({ status: "success", details: "", investments: WITH_COMPLETED });
+  });
+
+  it.each([
+    ["sense `investments` (un backend anterior a la US08.3)", { summary: LOADED.summary, commitments: LOADED.commitments }],
+    ["sense el total rebut", { ...WITH_COMPLETED, summary: { ...LOADED.summary, total_received_cents: undefined } }],
+    ["amb un total rebut decimal", { ...WITH_COMPLETED, investments: [{ ...POBLENOU, received_cents: 15.5 }] }],
+    ["amb un import rebut negatiu", { ...WITH_COMPLETED, investments: [{ ...POBLENOU, distributions: [{ id: 13, amount_cents: -1_550, created_at: "2026-12-01T09:30:00Z" }] }] }],
+    ["amb un repartiment sense data", { ...WITH_COMPLETED, investments: [{ ...POBLENOU, distributions: [{ id: 13, amount_cents: 1_550 }] }] }],
+    ["amb una inversió sense aportacions", { ...WITH_COMPLETED, investments: [{ ...POBLENOU, contributions: [] }] }],
+    ["amb una inversió sense data de compleció", { ...WITH_COMPLETED, investments: [{ ...POBLENOU, completed_at: null }] }],
+    ["que no és un objecte", null],
+  ])("una resposta %s és un error: els totals serien falsos", async (_, data) => {
+    get.mockResolvedValueOnce(data);
+
+    await useInvestmentStore.getState().fetchInvestments();
+
+    expect(useInvestmentStore.getState()).toMatchObject({ status: "error", details: INVESTMENTS_ERROR, investments: null });
+  });
+
   it("mostra l'error genèric, i cap missatge amb la sessió caducada", async () => {
     get.mockRejectedValueOnce(new ApiError("boom", 500, null));
     await useInvestmentStore.getState().fetchInvestments();
@@ -132,7 +194,7 @@ describe("useInvestmentStore.retireCommitment", () => {
 
     const state = useInvestmentStore.getState();
     expect(state).toMatchObject({ status: "success", retireStatus: "success", retireDetails: "" });
-    expect(state.investments?.summary).toEqual({ total_committed_cents: 200_000, commitments_count: 2, in_funding_count: 2 });
+    expect(state.investments?.summary).toEqual({ total_committed_cents: 200_000, commitments_count: 2, in_funding_count: 2, ...NO_INVESTMENTS });
     // L'aportació de 1.000,00 € a la mateixa oportunitat continua, amb el capital nou.
     expect(state.investments?.commitments.map((item) => item.id)).toEqual([11, 10]);
     expect(state.investments?.commitments[0].opportunity.committed_cents).toBe(21_550_000);
@@ -142,15 +204,12 @@ describe("useInvestmentStore.retireCommitment", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("conserva les inversions completades a l’historial sense sumar-les al saldo reservat", async () => {
-    const completed = investment(
-      { id: 21, completed_at: "2026-12-08T10:00:00Z", amount_cents: 10_000, can_retire: false },
-      { id: 8, funding_status: "funded" },
-    );
-    const active = investment({ id: 22, completed_at: null, amount_cents: 5_000 });
+  it("retirar un compromís no toca les inversions completades ni els seus totals", async () => {
+    const active = investment({ id: 22, amount_cents: 5_000 });
     loadList({
-      commitments: [completed, active],
-      summary: { total_committed_cents: 5_000, commitments_count: 2, in_funding_count: 1 },
+      summary: { total_committed_cents: 5_000, commitments_count: 1, in_funding_count: 1, total_invested_cents: 200_000, total_received_cents: 3_100 },
+      commitments: [active],
+      investments: [POBLENOU],
     });
     post.mockResolvedValueOnce({
       ...retired(active, 0),
@@ -160,8 +219,9 @@ describe("useInvestmentStore.retireCommitment", () => {
     await useInvestmentStore.getState().retireCommitment(active);
 
     expect(useInvestmentStore.getState().investments).toEqual({
-      commitments: [completed],
-      summary: { total_committed_cents: 0, commitments_count: 1, in_funding_count: 0 },
+      summary: { total_committed_cents: 0, commitments_count: 0, in_funding_count: 0, total_invested_cents: 200_000, total_received_cents: 3_100 },
+      commitments: [],
+      investments: [POBLENOU],
     });
   });
 
@@ -198,14 +258,16 @@ describe("useInvestmentStore.retireCommitment", () => {
     const FIFTY = investment({ id: 21, amount_cents: 5_000 });
     const HUNDRED = investment({ id: 22, amount_cents: 10_000 }, { id: 8, title: "Local en Reus" });
     loadList({
-      summary: { total_committed_cents: 15_000, commitments_count: 2, in_funding_count: 2 },
+      summary: { total_committed_cents: 15_000, commitments_count: 2, in_funding_count: 2, ...NO_INVESTMENTS },
       commitments: [FIFTY, HUNDRED],
+      investments: [],
     });
     const response = deferred<unknown>();
     post.mockReturnValueOnce(response.promise);
     const afterRetirement: Investments = {
-      summary: { total_committed_cents: 10_000, commitments_count: 1, in_funding_count: 1 },
+      summary: { total_committed_cents: 10_000, commitments_count: 1, in_funding_count: 1, ...NO_INVESTMENTS },
       commitments: [HUNDRED],
+      investments: [],
     };
     get.mockResolvedValueOnce(afterRetirement);
 
@@ -232,8 +294,9 @@ describe("useInvestmentStore.retireCommitment", () => {
     // El compte B entra i carrega les seves dades.
     const accountB = { id: 2, email: "b@example.com", created_at: "2026-01-01T00:00:00Z" };
     const listB: Investments = {
-      summary: { total_committed_cents: 100_000, commitments_count: 1, in_funding_count: 1 },
+      summary: { total_committed_cents: 100_000, commitments_count: 1, in_funding_count: 1, ...NO_INVESTMENTS },
       commitments: [BIOPACK],
+      investments: [],
     };
     const walletB = { available_cents: 900_000, committed_cents: 100_000, currency: "eur" as const };
     post.mockResolvedValueOnce(accountB);
@@ -369,6 +432,15 @@ describe("useInvestmentStore.refreshInvestments", () => {
   it("no fa res si la llista no s'ha carregat", async () => {
     await useInvestmentStore.getState().refreshInvestments();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("una resposta no vàlida conserva la llista que es mostra", async () => {
+    loadList(WITH_COMPLETED);
+    get.mockResolvedValueOnce({ ...WITH_COMPLETED, investments: undefined });
+
+    await useInvestmentStore.getState().refreshInvestments();
+
+    expect(useInvestmentStore.getState()).toMatchObject({ status: "success", details: "", investments: WITH_COMPLETED });
   });
 
   it("si falla, conserva la llista que es mostra", async () => {

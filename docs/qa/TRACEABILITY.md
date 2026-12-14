@@ -87,7 +87,7 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 
 | Història | Criteris | Funcional | Integració | Unitària |
 |---|---|---|---|---|
-| US05.1 Les meves inversions | c1–c9 | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
+| US05.1 Les meves inversions | c1–c9 (c2 actualitzat per US08.3) | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
 | US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` · B `test_promoter_opportunities` | F `MyOpportunities`, `Header` |
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
@@ -426,7 +426,7 @@ A cada cel·la, el nivell i la primera prova que el sosté; `(+n)` indica que n'
 | Criteri | Implementat | Unitària | Integració | Funcional |
 |---|---|---|---|---|
 | c1 | Sí | **Completa** · `Header.test.tsx` › l’ofereix a qualsevol usuari autenticat, al costat de «Mi saldo», i… (+2) | **Parcial** · `Login.integration.test.tsx` › un compte %s (+2) | **Completa** · `my-investments.flow.ts` › US05.1 c1 · «Ver mis inversiones» en «Mi saldo» abre «Mis inversiones» (+2) |
-| c2 | Sí | **Parcial** · `MyInvestments.test.tsx` › mostra el total compromès, el nombre d'inversions i les que estan e… | **Completa** · `test_user_commitments.py` › test_summary_counts_commitments_and_those_in_funding (+1) | **Completa** · `my-investments.flow.ts` › US05.1 c2 · El resumen muestra «Total comprometido», «Inversiones» … (+1) |
+| c2 | Actualitzat per US08.3 | `MyInvestments.test.tsx`: capital invertit, total rebut i compromisos reservats | `MyInvestments.integration.test.tsx`, backend `test_received_distributions_integration.py` | `my-investments.flow.ts`: mateix saldo reservat que a «Mi saldo»; els comptadors antics no es mostren |
 | c3 | Sí | **Completa** · `MyInvestments.test.tsx` › mostra el tipus, la data, l'import, l'estat i el progrés actuals (+2) | **Completa** · `test_user_commitments.py` › test_each_commitment_carries_its_data_and_the_current_opportunity (+2) | **Completa** · `my-investments.flow.ts` › US05.1 c3 · La lista va de la más reciente a la más antigua y repit… (+1) |
 | c4 | Sí | **Completa** · `MyInvestments.test.tsx` › una inversió d'1.000,00 € amb una valoració de 2.700.000 € i un obj… (+2) | **Completa** · `test_user_commitments.py` › test_business_investments_show_the_estimated_equity (+1) | **Completa** · `my-investments.flow.ts` › US05.1 c4 · «Participación estimada» (0,033 %) solo aparece en la i… |
 | c5 | Sí | **Completa** · `MyInvestments.test.tsx` › una oportunitat que ha assolit l'objectiu mostra «Financiación comp… (+2) | **Parcial** · `test_user_commitments.py` › test_shows_the_current_status_not_the_one_at_commitment_time (+1) | **Completa** · `my-investments.flow.ts` › US05.1 c5 · El estado es el actual de cada oportunidad: «Financiaci… (+1) |
@@ -712,3 +712,42 @@ Es mostra també l'hora, que el criteri no demana, perquè dos repartiments del
 mateix import i dia no semblin un duplicat. Per decisió del PO, amb més de cinc repartiments es
 mostren els cinc més recents i «Ver todo» desplega la resta a la mateixa targeta;
 el total els inclou sempre tots. El seed només en té tres: es prova a component.
+
+## US08.3 · Imports rebuts i inversions agrupades (#166, backend #179)
+
+CA1–CA7 són els criteris de la issue frontend #166 en el seu ordre, no una
+renumeració implícita de les altres històries. El contracte és el de backend
+#186: `commitments` només conté reserves i `investments` agrupa les completades.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| CA1 · Total i repartiments de cada inversió, del més recent al més antic | `received-distributions.flow.ts`: parts de la inversora, dates i ordre; el promotor només veu la seva part. `distribute-funds.flow.ts`: el repartiment acabat de fer apareix una sola vegada i persisteix | F `MyInvestments.test.tsx`, `MyInvestments.integration.test.tsx`; B `test_received_distributions_integration.py` |
+| CA2 · Total rebut global | `received-distributions.flow.ts`: dues inversions i total rebut global; `distribute-funds.flow.ts`: actualització amb un repartiment real | Mateixos fitxers; `useInvestmentStore.test.ts`: conservar totals en retirar una reserva |
+| CA3 · Sense repartiments; les reserves no en mostren | `received-distributions.flow.ts`: empresarial completada amb avís buit i altra entitat només amb reserves. `my-investments.flow.ts` i `distribute-funds.flow.ts`: reserves sense repartiments | F `MyInvestments.test.tsx`, B `test_completed_investment_without_distributions` |
+| CA4 · Avís de rendibilitat | `received-distributions.flow.ts`: text complet i enllaç a saldo; no es mostra en comptes només amb reserves | F `MyInvestments.test.tsx`, `MyInvestments.integration.test.tsx` |
+| CA5 · Càrrega i error amb Reintentar | Capa inferior: no es provoca un error del backend en el recorregut funcional | F `MyInvestments.test.tsx`, `MyInvestments.integration.test.tsx`: contracte absent, error i recuperació; `useInvestmentStore.test.ts`: imports i dates no vàlids |
+| CA6 · Proves de totals, buit i avís | Flux registrat a `home.spec.ts`; comprovació de 375 px i 1280 px | Les tres suites anteriors, amb client HTTP real a integració |
+| CA7 · Una targeta per oportunitat completada amb les aportacions agrupades | `received-distributions.flow.ts`: dues aportacions immobiliàries agrupades i una empresarial; `complete-acquisition.flow.ts`: la reserva desapareix i hi ha una sola targeta completada sense retirada ni progrés | B `test_received_distributions_integration.py`, unitàries `CompletedInvestmentsTest`; F `MyInvestments.test.tsx` |
+
+### Compatibilitat i dades
+
+- El resum de US05.1 c2 evoluciona al de US08.3 documentat a la PR #174:
+  «Capital invertido», «Total recibido» i «Compromisos reservados». Aquest últim
+  import continua coincidint amb «Saldo comprometido». Els nombres de reserves
+  encara es comproven amb les targetes i el contracte del backend; no es
+  presenten com si fossin el recompte de totes les inversions.
+- S'adapten també `commitment-retirement.flow.ts` i els dos fluxos de creació:
+  retirar una reserva o crear una aportació inicial no altera el capital
+  invertit ni el total rebut. US07.2 comprova la compleció a `investments`,
+  sense perdre els controls de saldo ni la protecció davant d'un duplicat.
+- El nou flux només llegeix `adquisicions.inversora.e2e`,
+  `adquisicions.promotora.e2e` i `promotora.e2e`. Les dades les prepara el seed;
+  el flux es pot repetir sense consumir repartiments ni modificar cap cartera.
+  L'únic recorregut que reparteix continua sent el de US08.1, amb un conjunt
+  mutable propi per intent.
+- «Ver todo» i «Ver menos» amb més de cinc files es cobreixen a component;
+  el seed té tres repartiments. La privadesa de l'API també es cobreix al backend.
+- Cal publicar conjuntament el frontend i backend de US08.3: el frontend de
+  dev anterior no llegeix `investments` i aquest frontend rebutja una resposta
+  del backend anterior sense aquesta llista. No es dona la història per
+  integrada a dev només perquè les tasques siguin a les branques feature.

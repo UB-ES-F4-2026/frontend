@@ -191,6 +191,10 @@ export const registerCreateBusinessOpportunityFlow = () => {
         // 5.000 € ÷ (1.350.000 € + 150.000 €) = 0,333 %.
         await expect(investment.getByRole("definition")).toHaveText([eur(INITIAL), /^0,333\s%$/]);
         await expect(investment.getByRole("link")).toHaveCount(0);
+        // La nova aportació encara és reservada; no s'ha completat cap adquisició (US08.3).
+        const summary = page.getByLabel("Resumen", { exact: true });
+        await expect(summary.getByRole("definition")).toHaveText([eur(0), eur(0), eur(INITIAL)]);
+        await expect(page.getByRole("region", { name: "Repartos recibidos", exact: true })).toHaveCount(0);
       });
 
       await test.step("US06.1.2 c7 · La oportunidad pendiente de revisión no aparece en el catálogo público", async () => {

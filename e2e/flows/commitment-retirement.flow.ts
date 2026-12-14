@@ -70,7 +70,7 @@ export const registerCommitmentRetirementFlow = () => {
           await openMyInvestments(page);
 
           await expect(cards()).toHaveCount(3);
-          await expect(summary(page).getByRole("definition")).toHaveText([eur(FIRST + SECOND + THIRD), "3", "3"]);
+          await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(FIRST + SECOND + THIRD)]);
           for (const [index, amount] of [THIRD, SECOND, FIRST].entries()) {
             const card = cards().nth(index);
             await expect(card.getByRole("heading", { level: 3 })).toHaveText(TITLE);
@@ -107,7 +107,7 @@ export const registerCommitmentRetirementFlow = () => {
           await expect(retireDialog(page)).toHaveCount(0);
 
           await expect(cards()).toHaveCount(3);
-          await expect(summary(page).getByRole("definition")).toHaveText([eur(FIRST + SECOND + THIRD), "3", "3"]);
+          await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(FIRST + SECOND + THIRD)]);
           expect(await committedCapital(page, opportunityId)).toBe(capital);
           await openMyBalance(page);
           await expectWalletBalance(page, BALANCE - FIRST - SECOND - THIRD, FIRST + SECOND + THIRD);
@@ -123,7 +123,7 @@ export const registerCommitmentRetirementFlow = () => {
 
           await expect(retiredNotice(page)).toBeVisible();
           await expect(retireDialog(page)).toHaveCount(0);
-          await expect(summary(page).getByRole("definition")).toHaveText([eur(SECOND + THIRD), "2", "2"]);
+          await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(SECOND + THIRD)]);
           await expect(cards()).toHaveCount(2);
           expect(await committedCapital(page, opportunityId)).toBe(capital - FIRST);
           // El progrés de les aportacions que queden ja mostra el capital nou.
@@ -146,7 +146,7 @@ export const registerCommitmentRetirementFlow = () => {
           await expect(cards()).toHaveCount(1);
           await expect(factValue(cards().first(), "Tu inversión")).toHaveText(eur(THIRD));
           await expect(retireButton(cards().first())).toBeVisible();
-          await expect(summary(page).getByRole("definition")).toHaveText([eur(THIRD), "1", "1"]);
+          await expect(summary(page).getByRole("definition")).toHaveText([eur(0), eur(0), eur(THIRD)]);
 
           await openMyBalance(page);
           await expectWalletBalance(page, BALANCE - THIRD, THIRD);

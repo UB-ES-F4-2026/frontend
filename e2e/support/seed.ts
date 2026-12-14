@@ -53,6 +53,18 @@ export const COMPLETED_ACQUISITIONS = {
   distributionsCents: [120_000, 3_333, 10_000],
 } as const;
 
+// US08.3: mateixa cartera de només lectura, amb dues aportacions immobiliàries agrupades.
+// Els imports són les parts de cada compte, mai el total que reparteix l'entitat.
+export const RECEIVED_DISTRIBUTIONS = {
+  investor: { email: "adquisicions.inversora.e2e@fintech.com", password: E2E_PASSWORD },
+  investorShares: [96_000, 2_666, 8_000],
+  promoterShares: [24_000, 667, 2_000],
+  realEstateContributions: [30_000, 50_000],
+  equityContributions: [80_000],
+  investedPerOpportunity: 80_000,
+  availableCents: 146_666,
+} as const;
+
 // US08.1: repartir exigeix una oportunitat pròpia amb l'adquisició completada, i cap flux no la pot
 // publicar. Per això el flux de «Repartir fondos» escriu amb aquests comptes del seed: tres
 // conjunts idèntics, un per intent (1 execució + 2 reintents), que cap altre flux fa servir. A
