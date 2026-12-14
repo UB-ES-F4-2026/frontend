@@ -100,7 +100,7 @@ la navegació dins de l'aplicació i el botó Enrere del navegador.
 | Història | Criteris | Funcional | Integració | Unitària |
 |---|---|---|---|---|
 | US05.1 Les meves inversions | c1–c9 (c2 actualitzat per US08.3) | `my-investments.flow`; c6 també als dos fluxos de creació. La retirada que hi afegeix la US03.2 és a «Compromisos» | F `MyInvestments.integration` · B `test_user_commitments` | F `MyInvestments` |
-| US05.2 Les meves oportunitats | c1–c7 | `my-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` (també el canvi de compte) · B `test_promoter_opportunities` | F `MyOpportunities`, `Header`, `useOpportunityStore` |
+| US05.2 Les meves oportunitats | c1–c7 (c4 actualitzat per US07.1: rebutjades visibles) | `my-opportunities.flow`, `review-opportunities.flow` | F `MyOpportunities.integration`, `PrivateRoutes.integration` (també el canvi de compte) · B `test_promoter_opportunities` | F `MyOpportunities`, `Header`, `useOpportunityStore` |
 | US06.1.1 Crear oportunitat immobiliària | c1–c8 | `create-real-estate-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_real_estate_opportunities`, `test_opportunity_lifecycle_integration`, `test_opportunity_media_integration` | F `opportunityDraft`, `realEstateDraft`, `RealEstateStep`, `CreateOpportunity` · B `test_media_unit`, `test_auth_schemas_unit` |
 | US06.1.2 Crear oportunitat empresarial | c1–c3, c5–c8 | `create-business-opportunity.flow` | F `CreateOpportunity.integration` · B `test_opportunities`, `test_money_journey_integration` | F `businessDraft`, `BusinessStep` |
 | | c4, c9 | — (component compartit, provat al flux immobiliari) | F `CreateOpportunity.integration` | F `opportunityDraft`, `CreateOpportunity` |
@@ -654,8 +654,9 @@ La menció «Decisió pendent» de l’exportació de Trello no reflecteix aques
 | c12 · Desplaçament dins del detall | `PendingAcquisitions.test.tsx`; E2E CA2 comprova la consulta en mòbil i escriptori |
 
 La història inclou la infraestructura del panell de US07.0 necessària per accedir
-a adquisicions i tornar al resum. Les llistes de revisió i campanyes fallides
-continuen provisionals i corresponen a US07.1 i US07.4; no es donen per completades.
+a adquisicions i tornar al resum. La revisió ja és funcional amb US07.1.
+«Campañas fallidas» queda oculta al panell, a les activitats i a la navegació
+fins que s'implementi US07.4; no es dona per completada.
 
 
 ## US06.3 · Publicació i recepció després de la integració amb dev
@@ -763,3 +764,40 @@ renumeració implícita de les altres històries. El contracte és el de backend
   dev anterior no llegeix `investments` i aquest frontend rebutja una resposta
   del backend anterior sense aquesta llista. No es dona la història per
   integrada a dev només perquè les tasques siguin a les branques feature.
+
+## US07.1 · Revisar, aprovar i rebutjar oportunitats
+
+Referències: frontend #177 / PR #180 i backend #188 / PR #189. La numeració
+CA següent és la de la issue **frontend #177**; el contracte del servidor és a
+`backend/docs/backend/OPPORTUNITY_REVIEW.md`.
+
+| Criteri | Funcional | Integració i unitàries |
+|---|---|---|
+| CA1 · Entrada des del panell, títol, subtítol i retorn | `review-opportunities.flow.ts`: entrar des de Mi espacio i tornar al panell | F `PendingReviews.test.tsx`, `ModerationPanel.test.tsx` |
+| CA2 · Columnes, tipus, entitat, accions i llista buida | E2E dels dos tipus, amb files pròpies. Llista buida a capa inferior: no es resolen les propostes d'altres fluxos | F `PendingReviews.test.tsx`; B `PendingListTest` |
+| CA3 · Fitxa només de consulta i retorn al mateix punt | E2E dels dos tipus a 375 i 1280 px, sense accions ni desbordament horitzontal de la pàgina | F `PendingReviews.test.tsx`, `useModerationStore.test.ts`; B `ModerationDetailTest` |
+| CA4 · Aprovar, confirmar, publicar i treure la fila | E2E: pregunta exacta, resultat visible, fila absent, catàleg i cartera actualitzats; aportació inicial conservada | F `PendingReviews.integration.test.tsx`; B `ApproveTest` |
+| CA5 · Rebutjar, confirmar i treure la fila | E2E: pregunta exacta, resultat visible, fora del catàleg i retorn de l'aportació al saldo, persistent després de recarregar | F `PendingReviews.test.tsx`; B `RejectTest` |
+| CA6 · Cancel·lar i evitar dobles enviaments | E2E: les dues cancel·lacions no envien cap decisió i cada confirmació envia un únic POST. Estat pendent i botó desactivat a integració | F `PendingReviews.integration.test.tsx`, `useModerationStore.test.ts` |
+| CA7 · Conflictes not_pending i opportunity_changed | Capa inferior: no es força una cursa al navegador | F `PendingReviews.integration.test.tsx`, `PendingReviews.test.tsx`; B `VersionTest`, `ReviewConcurrencyTest` |
+| CA8 · Termini vençut: no publicar i permetre rebutjar | Capa inferior amb rellotge i dades pròpies | F `PendingReviews.test.tsx`, `PendingReviews.integration.test.tsx`; B `ApproveTest`, `test_opportunity_review_unit.py` |
+| CA9 · Error de càrrega o decisió i reintent | Capa inferior, amb fetch simulat al frontend i rollback real al backend | F `PendingReviews.integration.test.tsx`; B `DecisionRequestTest` |
+| CA10 · Actualitzar panell, activitats i indicador | E2E: recompte de la resposta real, activitats pròpies resoltes absents i accés amb indicador. Apagar l'indicador sense pendents a capa inferior | F `PendingReviews.test.tsx`, `useModerationStore.test.ts`; B `ModerationPanelTest` |
+| CA11 · Accés sense sessió o sense rol | E2E: login, retorn a inici sense avís, cap accés a Mi espacio i API 401/403 | F `App.test.tsx`, `PendingReviews.integration.test.tsx`; B permisos de llista, fitxa i decisions |
+| CA12 · Rechazada a Mis oportunidades, sense accions | E2E nou i `my-opportunities.flow.ts`: rebutjada visible, sense enllaços ni botons | F `MyOpportunities.test.tsx`; B `RejectTest`, `test_promoter_opportunities.py` |
+| CA13 · Cobertura de regressió | Tres E2E independents registrats a `home.spec.ts`; dos recorreguts financers i un de permisos | Suites anteriors i `test_review_migration_integration.py`: valors existents, restriccions i downgrade |
+
+### Dades i evolució dels criteris
+
+- Cada recorregut crea el seu promotor, saldo i dues propostes mitjançant les
+  rutes de producció. La moderadora només decideix aquestes propostes. Ni la
+  cartera del seed ni les oportunitats compartides es modifiquen.
+- US07.1 actualitza US05.2 c4: les rebutjades també són a la cartera, ordenades
+  per la data de creació quan no tenen publicació; no compten com a publicades
+  ni pendents. Això substitueix la comprovació antiga que n'exigia l'absència.
+- El panell de US07.0 mostra revisions i adquisicions. «Campañas fallidas» i les
+  seves activitats estan ocultes fins a US07.4; l'API conserva aquesta categoria,
+  però el frontend la filtra i calcula l'indicador només amb les seccions visibles.
+- Les PR `feat/US07-1` cap a `dev` proven la feature homònima de l'altre
+  repositori quan existeix. El push posterior al merge continua comprovant
+  `dev` contra `dev`; una feature no es dona per integrada només pel seu QA.

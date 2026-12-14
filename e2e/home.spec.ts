@@ -24,6 +24,7 @@ import { registerCreateBusinessOpportunityFlow } from "./flows/create-business-o
 import { registerMyOpportunitiesFlow } from "./flows/my-opportunities.flow";
 import { registerMyInvestmentsFlow } from "./flows/my-investments.flow";
 import { registerPendingAcquisitionsFlow } from "./flows/pending-acquisitions.flow";
+import { registerReviewOpportunitiesFlow } from "./flows/review-opportunities.flow";
 
 import { registerCommitmentRetirementFlow } from "./flows/commitment-retirement.flow";
 import { registerPublishAnnouncementFlow } from "./flows/publish-announcement.flow";
@@ -76,4 +77,5 @@ test.describe("Suite E2E Principal - Flujos de Usuario", () => {
   registerReceivedDistributionsFlow();
 
   registerPendingAcquisitionsFlow();
+  registerReviewOpportunitiesFlow();
 });

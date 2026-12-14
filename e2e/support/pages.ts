@@ -33,9 +33,9 @@ export const catalogCard = (page: Page, title: string) =>
 
 // Llança una acció que recarrega el catàleg i espera la seva resposta: el catàleg no descarta
 // respostes antigues, així que cada pas ha d'esperar la seva abans de continuar.
-export async function catalogResponse(page: Page, action: () => Promise<unknown>) {
+export async function catalogResponse(page: Page, action: () => Promise<unknown>, matches: (url: URL) => boolean = () => true) {
   const responsePromise = page.waitForResponse(
-    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET",
+    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET" && matches(new URL(response.url())),
   );
   await action();
   const response = await responsePromise;
@@ -46,7 +46,9 @@ export async function catalogResponse(page: Page, action: () => Promise<unknown>
 export async function searchCatalog(page: Page, term: string) {
   const field = page.getByLabel("Buscar por nombre");
   await field.fill(term);
-  return catalogResponse(page, () => page.getByRole("button", { name: "Buscar" }).click());
+  // La consulta inicial pot continuar en curs (StrictMode): només compta la resposta de la cerca.
+  return catalogResponse(page, () => page.getByRole("button", { name: "Buscar" }).click(),
+    (url) => (url.searchParams.get("name") ?? "") === term);
 }
 
 // Obre el detall com ho fa l'usuari: cerca el títol al catàleg i prem la targeta.

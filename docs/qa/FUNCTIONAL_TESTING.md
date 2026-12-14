@@ -40,6 +40,8 @@ reintentat després d'una execució parcial (la CI reintenta dues vegades).
   (`createAccount`, amb un correu únic) i s'ingressa exactament el saldo del
   criteri (`creditWallet`).
 - Els comptes del seed (`e2e/support/seed.ts`) són de **només lectura**.
+  La moderadora pot decidir les propostes noves creades pel mateix flux de
+  US07.1, sense modificar cap oportunitat de referència del seed.
   Excepció: el flux de «Repartir fondos» (US08.1) necessita una oportunitat
   pròpia amb l'adquisició completada, que cap flux no pot crear; escriu amb
   un dels tres conjunts `DISTRIBUTION_SETS`, un per intent.
