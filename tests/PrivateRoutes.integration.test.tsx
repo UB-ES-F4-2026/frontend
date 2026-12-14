@@ -297,3 +297,97 @@ describe("Canvi de compte: cap dada de saldo del compte anterior (US04.1)", () =
     expect(screen.queryByText("250,00 €")).not.toBeInTheDocument();
   });
 });
+
+describe("Canvi de compte: cap dada de «Mis oportunidades» del compte anterior (US05.2)", () => {
+  const first = account({ is_promoter: true });
+  const second = account({ id: 2, email: "grace@example.com", is_promoter: true });
+  const entity = (user_id: number, legal_name: string) => ({
+    user_id, legal_name, image_url: null, published_projects_count: 0,
+    experience_years: null, founding_year: null, location: null,
+  });
+  // PromoterOpportunitiesRead amb una sola oportunitat publicada.
+  const published = (id: number, title: string) => ({
+    summary: { committed_cents: 4_510_000, published_count: 1, in_funding_count: 1, pending_review_count: 0 },
+    opportunities: [{
+      id, title, type: "real_estate", funding_status: "in_funding", target_amount_cents: 7_200_000,
+      committed_cents: 4_510_000, investors_count: 14, deadline: "2027-12-15T22:59:00Z",
+      date_published: "2026-11-02T09:00:00Z", created_at: "2026-11-02T09:00:00Z", is_public: true,
+      can_publish_announcements: false,
+    }],
+  });
+  const serveSwitch = (mine: Handler) => serve({
+    "GET /api/auth/me": inOrder(reply(first), reply(second)),
+    "GET /api/me/opportunities": mine,
+    "GET /api/promotingentity": () => reply([entity(1, "Promotora Ada SL"), entity(2, "Promotora Grace SL")])(),
+    "GET /api/me/opportunities/7/distributions": () => reply([])(),
+    "GET /api/me/opportunities/8/distributions": () => reply([])(),
+    "POST /api/auth/logout": () => Promise.resolve(new Response(null, { status: 204 })),
+    "POST /api/auth/login": reply(second),
+  });
+  const switchAccount = async (user: ReturnType<typeof userEvent.setup>, nav: HTMLElement) => {
+    await user.click(within(nav).getByRole("button", { name: "Cerrar sesión" }));
+    expect(await loginHeading()).toBeInTheDocument();
+    // Tampoc queda res a la memòria del store, d'on ho podria llegir una altra pantalla.
+    await waitFor(() => expect(useOpportunityStore.getState()).toMatchObject({ myOpportunities: null, promoterName: null }));
+    await logIn(user, "grace@example.com");
+  };
+  const openMyOpportunities = async (user: ReturnType<typeof userEvent.setup>, nav: HTMLElement) => {
+    await user.click(within(nav).getByRole("link", { name: "Mi espacio" }));
+    await user.click(mySpaceTabs().getByRole("link", { name: "Mis oportunidades" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeInTheDocument();
+  };
+  const expectNothingFromFirst = () => {
+    expect(screen.queryByText("Promotora Ada SL")).not.toBeInTheDocument();
+    expect(screen.queryByText("Piso en Girona")).not.toBeInTheDocument();
+  };
+
+  it("en tancar sessió desapareixen les dades, i la promotora següent només veu les seves", async () => {
+    const secondMine = deferred();
+    serveSwitch(inOrder(reply(published(7, "Piso en Girona")), secondMine.handler));
+    const { user, nav } = renderApp("/my-opportunities");
+    expect(await screen.findByText("Promotora Ada SL")).toBeInTheDocument();
+    expect(screen.getByText("Piso en Girona")).toBeInTheDocument();
+
+    await switchAccount(user, nav);
+    await openMyOpportunities(user, nav);
+    expect(screen.getByText("Cargando tus oportunidades…")).toBeInTheDocument();
+    expectNothingFromFirst();
+
+    await secondMine.resolve(json(published(8, "Local en Reus")));
+    expect(await screen.findByText("Promotora Grace SL")).toBeInTheDocument();
+    expect(screen.getByText("Local en Reus")).toBeInTheDocument();
+    expectNothingFromFirst();
+  });
+
+  it("si la consulta de la promotora següent falla, l'error tampoc mostra el nom de l'anterior", async () => {
+    serveSwitch(inOrder(reply(published(7, "Piso en Girona")), reply({ detail: "Service unavailable" }, 503)));
+    const { user, nav } = renderApp("/my-opportunities");
+    expect(await screen.findByText("Promotora Ada SL")).toBeInTheDocument();
+
+    await switchAccount(user, nav);
+    await openMyOpportunities(user, nav);
+    expect(await screen.findByText("No se han podido cargar tus oportunidades.")).toBeInTheDocument();
+    expectNothingFromFirst();
+  });
+
+  it("una resposta del compte anterior que arriba tard no es desa ni es mostra al compte nou", async () => {
+    const firstMine = deferred();
+    const secondMine = deferred();
+    serveSwitch(inOrder(firstMine.handler, secondMine.handler));
+    const { user, nav } = renderApp("/my-opportunities");
+    expect(await screen.findByText("Cargando tus oportunidades…")).toBeInTheDocument();
+
+    await switchAccount(user, nav);
+    // Arriba abans que el compte nou obri la pàgina: cap consulta nova l'ha substituïda encara.
+    await firstMine.resolve(json(published(7, "Piso en Girona")));
+    expect(useOpportunityStore.getState()).toMatchObject({ myOpportunities: null, promoterName: null });
+
+    await openMyOpportunities(user, nav);
+    expect(screen.getByText("Cargando tus oportunidades…")).toBeInTheDocument();
+    expectNothingFromFirst();
+
+    await secondMine.resolve(json(published(8, "Local en Reus")));
+    expect(await screen.findByText("Promotora Grace SL")).toBeInTheDocument();
+    expectNothingFromFirst();
+  });
+});

@@ -365,7 +365,8 @@ export const MY_OPPORTUNITIES_ERROR = "No se han podido cargar tus oportunidades
 
 // Descarta respuestas de peticiones de detalle que ya han sido sustituidas por otra.
 let latestDetailRequest = 0;
-// El mateix per a «Mis oportunidades»: només compta l'última consulta.
+// El mateix per a «Mis oportunidades»: només compta l'última consulta, i resetMyOpportunities()
+// descarta la que encara no ha acabat.
 let latestMineRequest = 0;
 // I per a «Publicar novedad»: una resposta que arriba després de tancar el formulari es descarta.
 let publishRevision = 0;
@@ -451,6 +452,8 @@ interface OpportunityState {
   // Raó social de l'entitat, per al subtítol; null si no s'ha pogut consultar.
   promoterName: string | null;
   fetchMyOpportunities: (userId: number) => Promise<void>;
+  // En sortir de «Mis oportunidades» o canviar de compte: descarta les dades i la consulta en curs.
+  resetMyOpportunities: () => void;
   // Oportunitats amb una petició del marcador en curs: el botó es desactiva fins que acaba.
   savingIds: number[];
   // Error de l'última acció del marcador sobre una oportunitat (mai amb la sessió caducada).
@@ -751,5 +754,9 @@ export const useOpportunityStore = create<OpportunityState>((set, get) => ({
                 : error instanceof ApiError && error.status === 401 ? "" : MY_OPPORTUNITIES_ERROR;
             set({ myOpportunitiesStatus: "error", myOpportunitiesError: message, myOpportunities: null });
         }
+    },
+    resetMyOpportunities: () => {
+        latestMineRequest++;
+        set({ myOpportunitiesStatus: "idle", myOpportunitiesError: "", myOpportunities: null, promoterName: null });
     },
 }));
