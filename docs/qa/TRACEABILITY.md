@@ -55,8 +55,8 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | | c5 (catàleg buit) | — (el seed mai deixa el catàleg buit) | B `test_opportunities` | F `Opportunities` |
 | US02.3.1 Cerca per nom | CA01, CA02, CA03, CA05 (buit), CA06, CA07, CA11 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` · B `test_name_search` |
 | US02.3.2 Filtre per tipus | c1–c5 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` |
-| US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow` | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
-| US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
+| US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow`, `opportunity-gallery.flow` (galeria, c1) | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
+| US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `opportunity-gallery.flow` (galeria, c3), `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
 
 ### BUG08 · Desplaçament en obrir una oportunitat (#178)
 
@@ -566,7 +566,7 @@ de l'oportunitat pròpia i el recompte que correspon a la resposta del panell.
 | c1 · Imatges de la clau arrel images, en ordre | `RealEstateDetail.integration.test.tsx` i `BusinessDetail.integration.test.tsx`, cas BUG04: dues imatges reals del contracte HTTP; la portada i la imatge del promotor no substitueixen la galeria |
 | c2 · Fletxes segons el nombre d'imatges | `OpportunityGallery.test.tsx`: una imatge sense controls i diverses amb navegació; `RealEstate.test.tsx`: miniatures i teclat |
 | c3 · Control de la vista ampliada | `OpportunityGallery.test.tsx`: anterior torna enrere si hi ha diverses imatges; amb una sola no es mostren fletxes; tancament retorna el focus |
-| c4 · E2E | `opportunity-gallery.flow.ts`: consulta la resposta real, comprova cada imatge, ampliació, controls i focus als dos tipus de detall |
+| c4 · E2E | `opportunity-gallery.flow.ts`: consulta la resposta real, comprova cada imatge, ampliació, controls i focus als dos tipus de detall. Els passos s'identifiquen amb el criteri de la història on viu la galeria: US02.2.1 c1 i US02.2.2 c3 |
 
 El seed actual retorna una imatge per oportunitat. Els E2E verifiquen aquest
 cas amb backend real i recorren totes les imatges si el seed n'incorpora més.

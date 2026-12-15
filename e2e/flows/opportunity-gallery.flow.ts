@@ -3,12 +3,18 @@ import { loginThroughUi } from "../support/accounts";
 import { openOpportunityFromCatalog } from "../support/pages";
 import { PORTFOLIO, SEEDED_INVESTOR } from "../support/seed";
 
+// La galeria forma part de la capçalera del detall: c1 a US02.2.1 i c3 a US02.2.2.
+const GALLERIES = [
+  { title: PORTFOLIO.realEstateInFunding, story: "US02.2.1", criterion: "US02.2.1 c1" },
+  { title: PORTFOLIO.equityInFunding, story: "US02.2.2", criterion: "US02.2.2 c3" },
+] as const;
+
 export const registerOpportunityGalleryFlow = () => {
-  for (const title of [PORTFOLIO.realEstateInFunding, PORTFOLIO.equityInFunding]) {
-    test("BUG04 · galeria real de " + title, async ({ page }) => {
+  for (const { title, story, criterion } of GALLERIES) {
+    test(story + " · Galería de imágenes de " + title, async ({ page }) => {
       await loginThroughUi(page, SEEDED_INVESTOR);
       let images: { url: string }[] = [];
-      await test.step("BUG04 c1 · Es mostren totes les imatges retornades pel backend", async () => {
+      await test.step(criterion + " · Se muestran, en orden, todas las imágenes que devuelve el backend", async () => {
         const detail = await openOpportunityFromCatalog(page, title);
         const response = await page.request.get("/api/opportunities/" + detail.id);
         expect(response.ok()).toBeTruthy();
@@ -22,7 +28,7 @@ export const registerOpportunityGalleryFlow = () => {
           await expect.poll(() => photo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
         }
       });
-      await test.step("BUG04 c2–c3 · Ampliació, controls segons el nombre i tancament", async () => {
+      await test.step(criterion + " · Vista ampliada, controles según el número de imágenes y cierre", async () => {
         await page.getByRole("button", { name: "Ampliar imagen " + images.length + " de " + images.length }).click();
         const dialog = page.getByRole("dialog", { name: "Imagen ampliada del inmueble" });
         await expect(dialog).toBeVisible();
