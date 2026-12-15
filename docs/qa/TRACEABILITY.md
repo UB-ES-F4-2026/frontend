@@ -55,8 +55,8 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 | | c5 (catàleg buit) | — (el seed mai deixa el catàleg buit) | B `test_opportunities` | F `Opportunities` |
 | US02.3.1 Cerca per nom | CA01, CA02, CA03, CA05 (buit), CA06, CA07, CA11 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` · B `test_name_search` |
 | US02.3.2 Filtre per tipus | c1–c5 | `catalog.flow` | F `Opportunities.integration` · B `test_opportunity_search` | F `Opportunities` |
-| US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow`, `opportunity-gallery.flow` (galeria, c1) | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
-| US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `opportunity-gallery.flow` (galeria, c3), `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
+| US02.2.1 Detall immobiliari | contingut (també un terreny sense coordenades), accés per enllaç, finançada, vençuda | `real-estate-detail.flow`, `real-estate-investment.flow`, `opportunity-gallery.flow` (galeria, c1), `opportunity-scroll.flow` (accés des del catàleg) | F `RealEstateDetail.integration` · B `test_opportunity_detail`, `test_opportunity_media_integration` | F `RealEstate` |
+| US02.2.2 Detall empresarial | c1–c7 | `business-detail.flow`, `opportunity-gallery.flow` (galeria, c3), `opportunity-scroll.flow` (c1), `funding-completion.flow` (c6, desactivat) | F `BusinessDetail.integration` · B `test_business_opportunity_detail` | F `BusinessDetail` |
 
 ### BUG08 · Desplaçament en obrir una oportunitat (#178)
 
@@ -69,6 +69,10 @@ Quan una PR implementa o canvia un criteri, actualitza la seva fila.
 
 La recàrrega completa del catàleg queda fora d'aquest bug; el flux comprova
 la navegació dins de l'aplicació i el botó Enrere del navegador.
+
+Els casos del flux s'identifiquen amb la història on viu l'accés al detall:
+US02.2.1 (apartat 1.2.1 de la targeta, que no numera els criteris) i
+US02.2.2 c1.
 
 ## Saldo
 

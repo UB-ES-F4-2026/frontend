@@ -3,18 +3,20 @@ import { catalogCard, catalogResponse } from "../support/pages";
 import { PORTFOLIO } from "../support/seed";
 
 // Només consulta oportunitats de referència: cap compte ni escriptura compartida.
+// Obrir el detall des del catàleg és l'accés de US02.2.1 (apartat 1.2.1, sense
+// criteri numerat a la targeta) i el criteri c1 de US02.2.2.
 export const registerOpportunityScrollFlow = () => {
-  test.describe("BUG08 #178 · desplaçament del catàleg i del detall", () => {
+  test.describe("Flujo de Desplazamiento del Catálogo al Detalle (US02.2.1 y US02.2.2)", () => {
     for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 720 }]) {
-      for (const [type, title, route] of [
-        ["immobiliària", PORTFOLIO.realEstateInFunding, "real-estate"],
-        ["empresarial", PORTFOLIO.equityInFunding, "equity"],
+      for (const [type, title, route, story, criterion] of [
+        ["inmobiliaria", PORTFOLIO.realEstateInFunding, "real-estate", "US02.2.1", "US02.2.1"],
+        ["empresarial", PORTFOLIO.equityInFunding, "equity", "US02.2.2", "US02.2.2 c1"],
       ] as const) {
-        test(`${type}, ${viewport.width} px: detall a dalt i Enrere al punt del catàleg`, async ({ page }) => {
+        test(`${story} · ${type}, ${viewport.width} px: el detalle empieza arriba y «Atrás» vuelve al punto del catálogo`, async ({ page }) => {
           await page.setViewportSize(viewport);
           let catalogPosition = 0;
 
-          await test.step("#178 CA1–CA3 · Obrir un detall des del catàleg realment desplaçat", async () => {
+          await test.step(`${criterion} · Al abrir el detalle desde el catálogo desplazado, empieza arriba del todo`, async () => {
             const { items } = await catalogResponse(page, () => page.goto("/opportunities"));
             await expect(page.getByRole("heading", { level: 3 })).toHaveText(items.map((item) => item.title));
             const card = catalogCard(page, title);
@@ -28,7 +30,7 @@ export const registerOpportunityScrollFlow = () => {
             await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
           });
 
-          await test.step("#178 · Enrere recupera la posició del catàleg, també després de baixar pel detall", async () => {
+          await test.step(`${criterion} · «Atrás» recupera la posición del catálogo, también tras bajar por el detalle`, async () => {
             await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
             await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
             await catalogResponse(page, () => page.goBack());
