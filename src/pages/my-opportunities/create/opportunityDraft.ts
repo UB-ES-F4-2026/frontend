@@ -2,13 +2,25 @@ import { formatEuroCents, parseEuroAmount } from "../../../service/money";
 import type { OpportunityCreateMetadata, OpportunityType } from "../../../store/useOpportunityStore";
 import { INSUFFICIENT_FUNDS_MESSAGE, INVALID_AMOUNT_MESSAGE } from "../../opportunities/dialogs/contributionAmount";
 
-// Dades comunes del formulari de creació (US06.1 i US06.1.2). Els límits copien OpportunityCreate
-// i app/core/media.py del backend, que ho torna a validar en enviar.
+// Dades comunes del formulari de creació i d'edició (US06.1, US06.1.2 i US06.2). Els límits copien
+// OpportunityCreate i app/core/media.py del backend, que ho torna a validar en enviar.
 
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_TITLE_LENGTH = 255;
 const MAX_LOCATION_LENGTH = 100;
+
+// Imatge que l'oportunitat ja té desada, en editar-la. `position` és la seva posició original.
+export interface StoredImage {
+  id: number;
+  url: string;
+  position: number;
+}
+
+// Una imatge triada ara (File) o una de les que ja estaven desades.
+export type DraftImage = File | StoredImage;
+
+export const isNewImage = (image: DraftImage): image is File => image instanceof File;
 
 export interface GeneralDraft {
   title: string;
@@ -16,8 +28,8 @@ export interface GeneralDraft {
   municipality: string;
   province: string;
   country: string;
-  // En ordre: la primera és la portada.
-  images: File[];
+  // En ordre: la primera és la portada. Les noves sempre van darrere de les desades.
+  images: DraftImage[];
 }
 
 export type GeneralField = keyof GeneralDraft;
@@ -119,6 +131,25 @@ export const madridLocalToIso = (local: string): string | null => {
   return new Date(wall - madridOffsetMinutes(approximate) * 60_000).toISOString();
 };
 
+const localFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: PLATFORM_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+// L'operació inversa, per omplir el camp en editar: «2027-01-31T22:59:00Z» → «2027-01-31T23:59».
+// "" si el text no és una data.
+export const isoToMadridLocal = (iso: string): string => {
+  const instant = Date.parse(iso);
+  if (Number.isNaN(instant)) return "";
+  const parts = Object.fromEntries(localFormat.formatToParts(instant).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+};
+
 // --- Condicions de finançament ----------------------------------------------------------------
 
 const AMOUNT_FORMAT_ERRORS = {
@@ -137,11 +168,22 @@ const parseRequiredAmount = (
   return { cents: parsed.cents };
 };
 
+// En editar (US06.2), el que l'oportunitat ja té compromès de l'entitat. Com al backend, l'aportació
+// inicial actual torna al saldo si es redueix, i l'objectiu ha de cobrir també les aportacions
+// posteriors de l'entitat.
+export interface FundingLimits {
+  // Aportació inicial vigent: només cal saldo per a la part que la supera.
+  reservedCents?: number;
+  // Capital compromès a més de l'aportació inicial.
+  otherCommittedCents?: number;
+}
+
 // `availableCents` null: no s'ha pogut consultar el saldo.
 export const validateFunding = (
   draft: FundingDraft,
   availableCents: number | null,
   now = Date.now(),
+  { reservedCents = 0, otherCommittedCents = 0 }: FundingLimits = {},
 ): { errors: FundingErrors } | { values: FundingValues } => {
   const errors: FundingErrors = {};
 
@@ -171,12 +213,19 @@ export const validateFunding = (
         errors.initial = `La aportación inicial debe ser de al menos ${formatEuroCents(minimum.cents)}, la aportación mínima.`;
       } else if ("cents" in target && initial.cents > target.cents) {
         errors.initial = "La aportación inicial no puede superar el objetivo de financiación.";
-      } else if (availableCents === null) {
-        errors.initial = "No se ha podido consultar tu saldo para comprobar la aportación.";
-      } else if (initial.cents > availableCents) {
-        errors.initial = INSUFFICIENT_FUNDS_MESSAGE;
+      } else if (initial.cents > reservedCents) {
+        if (availableCents === null) {
+          errors.initial = "No se ha podido consultar tu saldo para comprobar la aportación.";
+        } else if (initial.cents - reservedCents > availableCents) {
+          errors.initial = INSUFFICIENT_FUNDS_MESSAGE;
+        }
       }
     }
+  }
+
+  const committedCents = otherCommittedCents + (initialCents ?? 0);
+  if (!errors.target && "cents" in target && otherCommittedCents > 0 && target.cents < committedCents) {
+    errors.target = `El objetivo de financiación no puede ser inferior al capital ya comprometido (${formatEuroCents(committedCents)}).`;
   }
 
   if (Object.values(errors).some(Boolean) || !("cents" in target) || !("cents" in minimum) || !deadline) {

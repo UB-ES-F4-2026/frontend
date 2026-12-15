@@ -90,16 +90,6 @@ export default function WalletDepositPage() {
           <p className="mt-2 text-muted">El pago se procesa con Stripe.</p>
         </div>
 
-        {/* Avís de la US 04.2, com el de «Mi saldo»: tots els pagaments són de prova. */}
-        <Alert status="default">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              Entorno de simulación: no se realizará ningún cargo real. Usa una tarjeta de prueba de Stripe.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-
         <Card className="gap-0 p-5 shadow-sm sm:p-6">
           {payment && stripePromise ? (
             // Un pagament nou (tornar enrere i continuar) necessita un formulari de Stripe nou.

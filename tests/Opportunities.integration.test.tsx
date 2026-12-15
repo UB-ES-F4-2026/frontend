@@ -1,7 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, ScrollRestoration } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../src/app/App";
+import SessionManager from "../src/components/SessionManager";
 import Login from "../src/pages/auth/Login";
 import Opportunities from "../src/pages/opportunities/Opportunities";
 import BusinessDetail from "../src/pages/opportunities/business/BusinessDetail";
@@ -322,21 +324,20 @@ const app = () => render(
 );
 
 describe("Catàleg d'oportunitats: de la targeta al detall segons el tipus i la sessió", () => {
-  it("un visitant que tria una oportunitat immobiliària veu el diàleg d'inici de sessió i no es demana el detall", async () => {
-    serve({ "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]) });
+  it("BUG07: un visitant consulta el detall immobiliari i només inicia sessió per invertir", async () => {
+    serve({
+      "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]),
+      "GET /api/opportunities/1": () => jsonResponse(pisoDetail()),
+    });
     const user = userEvent.setup({ delay: null });
-
     app();
     await user.click(await screen.findByText("Piso en Girona"));
-
-    const dialog = await screen.findByRole("dialog", { name: "Inicia sesión para ver los detalles" });
-    expect(requests()).toEqual(["GET /api/opportunities"]);
-
-    await user.click(within(dialog).getByRole("button", { name: "Iniciar sesión" }));
-
-    expect(await screen.findByRole("heading", { level: 1, name: "Iniciar sesión" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Correo electrónico")).toBeInTheDocument();
-    expect(requests()).toEqual(["GET /api/opportunities"]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Piso en Girona" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
+    await user.click(screen.getByRole("button", { name: "Quiero invertir" }));
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
   });
 
   it("un visitant que tria una oportunitat empresarial obre el seu detall sense cap diàleg", async () => {
@@ -372,5 +373,111 @@ describe("Catàleg d'oportunitats: de la targeta al detall segons el tipus i la 
     expect(screen.getByText("Características del inmueble")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(requests()).toEqual(["GET /api/opportunities", "GET /api/opportunities/1"]);
+  });
+});
+
+// #178: la mateixa composició que src/main.tsx, capçalera inclosa. La finestra de jsdom no es
+// desplaça: scrollTo i scrollY llegeixen i escriuen una posició que controla el test.
+describe("#178 · el detall obert des del catàleg desplaçat comença a dalt de tot", () => {
+  const scrollYDescriptor = Object.getOwnPropertyDescriptor(window, "scrollY")!;
+  let position = 0;
+
+  beforeEach(() => {
+    position = 0;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => position });
+    vi.spyOn(window, "scrollTo").mockImplementation(((_x: number, y: number) => { position = y; }) as typeof window.scrollTo);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, "scrollY", scrollYDescriptor);
+  });
+
+  it.each([
+    ["immobiliària", piso, pisoDetail],
+    ["empresarial", cervecera, cerveceraDetail],
+  ])("oportunitat %s", async (_type, item, detail) => {
+    const { id, title } = item();
+    serve({
+      "GET /api/auth/me": () => jsonResponse({ detail: "Invalid or missing session" }, 401),
+      "GET /api/opportunities": () => jsonResponse([piso(), cervecera()]),
+      [`GET /api/opportunities/${id}`]: () => jsonResponse(detail()),
+    });
+    const user = userEvent.setup({ delay: null });
+    const router = createMemoryRouter(
+      [{ path: "*", element: <><ScrollRestoration /><SessionManager /><App /></> }],
+      { initialEntries: ["/opportunities"] },
+    );
+    render(<RouterProvider router={router} />);
+
+    const card = await screen.findByText(title);
+    position = 1800; // l'usuari ha baixat pel catàleg
+    await user.click(card);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(window.scrollY).toBe(0);
+
+    // «Enrere» torna el catàleg on era.
+    await act(async () => { await router.navigate(-1); });
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(window.scrollY).toBe(1800);
+  });
+});
+
+describe("US02.4 · sincronització del marcador amb lectures en curs", () => {
+  it.each([false, true])("manté el canvi confirmat quan la fitxa arriba tard (estat inicial: %s)", async (initial) => {
+    useAuthStore.setState({ active_account: account, sessionChecked: true });
+    const item = cervecera();
+    let confirm!: (response: Response) => void;
+    let deliverDetail!: (response: Response) => void;
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse([{ ...item, saved: initial }]))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { confirm = resolve; }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { deliverDetail = resolve; }));
+
+    const user = userEvent.setup({ delay: null });
+    const name = `Guardar «${item.title}»`;
+    app();
+    await user.click(await screen.findByRole("button", { name, pressed: initial }));
+    await user.click(screen.getByText(item.title));
+    expect(requests()).toEqual(["GET /api/opportunities",
+      `${initial ? "DELETE" : "PUT"} /api/opportunities/${item.id}/saved`, `GET /api/opportunities/${item.id}`]);
+
+    await act(async () => { confirm(new Response(null, { status: 204 })); });
+    expect(useOpportunityStore.getState().opportunities[0].saved).toBe(!initial);
+    await act(async () => { deliverDetail(jsonResponse({ ...cerveceraDetail(), saved: initial })); });
+    expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-pressed", String(!initial));
+    expect(useOpportunityStore.getState().opportunities[0].saved).toBe(!initial);
+
+    // Una consulta iniciada després de la confirmació sí que pot reflectir un canvi extern.
+    fetchMock.mockResolvedValueOnce(jsonResponse([{ ...item, saved: initial }]));
+    await user.click(screen.getByRole("link", { name: /Volver/ }));
+    expect(await screen.findByRole("button", { name, pressed: initial })).toBeVisible();
+  });
+
+  it("manté el marcador en tornar al catàleg si la seva lectura precedeix la confirmació", async () => {
+    useAuthStore.setState({ active_account: account, sessionChecked: true });
+    const item = piso();
+    const name = `Guardar «${item.title}»`;
+    let confirm!: (response: Response) => void;
+    let deliverCatalog!: (response: Response) => void;
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse([item]))
+      .mockResolvedValueOnce(jsonResponse(pisoDetail()))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { confirm = resolve; }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { deliverCatalog = resolve; }));
+
+    const user = userEvent.setup({ delay: null });
+    app();
+    await user.click(await screen.findByText(item.title));
+    await user.click(await screen.findByRole("button", { name, pressed: false }));
+    await user.click(screen.getByRole("link", { name: /Volver/ }));
+    expect(requests().slice(-2)).toEqual([`PUT /api/opportunities/${item.id}/saved`, "GET /api/opportunities"]);
+
+    await act(async () => { confirm(new Response(null, { status: 204 })); });
+    await act(async () => { deliverCatalog(jsonResponse([{ ...item, saved: false }, { ...cervecera(), saved: false }])); });
+    expect(await screen.findByRole("button", { name, pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: `Guardar «${cervecera().title}»`, pressed: false })).toBeVisible();
+    expect(useOpportunityStore.getState().realEstateOpportunity?.saved).toBe(true);
   });
 });

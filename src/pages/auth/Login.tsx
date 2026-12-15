@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Alert, Button, Card, Input, Label, Spinner, TextField } from "@heroui/react";
+import { Alert, Button, Input, Label, Spinner, TextField } from "@heroui/react";
 import { Link, useNavigate } from "react-router";
+import AuthPanel from "../../components/AuthPanel";
+import collaboration from "../../assets/collaboracio-yan-krukau.jpg";
 import { useAuthStore } from "../../store/useAuthStore";
 
 const Login = () => {
@@ -32,15 +34,19 @@ const Login = () => {
   };
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12">
-      <Card className="w-full max-w-md">
-        <Card.Header className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
-          <Card.Description>
-            Accede con tu correo electrónico y tu contraseña.
-          </Card.Description>
-        </Card.Header>
-        <Card.Content>
+    <section className="register-theme flex-1 bg-background text-foreground">
+      <div className="mx-auto grid min-h-[calc(100svh-65px)] w-[min(1120px,calc(100%-48px))] gap-6 py-6 md:grid-cols-2 md:gap-[clamp(24px,5vw,80px)]">
+        <AuthPanel image={collaboration}>
+          Vuelve a conectar <span className="block">con tus</span> <span className="block text-warning">proyectos.</span>
+        </AuthPanel>
+        <div className="w-full min-w-0 max-w-md self-center justify-self-center">
+          <header className="mb-6 flex flex-col gap-3">
+            <p className="text-xs font-semibold uppercase tracking-widest text-foreground/65">Te damos la bienvenida</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Iniciar sesión</h1>
+            {!account && (
+              <p className="text-sm leading-snug text-foreground/65">Accede con tu correo electrónico y tu contraseña.</p>
+            )}
+          </header>
           {/* Amb una sessió ja iniciada no tornem a demanar les credencials. */}
           {account ? (
             <div role="status" className="flex flex-col gap-4">
@@ -61,19 +67,22 @@ const Login = () => {
             <form onSubmit={handleSubmit} aria-label="Iniciar sesión" aria-busy={isSubmitting} className="flex flex-col gap-5">
               {/* El navegador valida el camp obligatori i el format bàsic del correu. */}
               <TextField name="email" type="email" isRequired isDisabled={isSubmitting}>
-                <Label>Correo electrónico</Label>
+                <Label className="text-sm font-medium text-foreground/90">Correo electrónico</Label>
                 <Input
+                  className="h-10 rounded-xl border border-foreground/15 bg-background px-4 text-foreground shadow-none placeholder:text-foreground/40 focus:border-warning focus:ring-2 focus:ring-warning/30"
                   type="email"
                   name="email"
                   autoComplete="email"
+                  placeholder="nombre@ejemplo.com"
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
               </TextField>
               <TextField name="password" type="password" isRequired isDisabled={isSubmitting}>
-                <Label>Contraseña</Label>
+                <Label className="text-sm font-medium text-foreground/90">Contraseña</Label>
                 <Input
+                  className="h-10 rounded-xl border border-foreground/15 bg-background px-4 text-foreground shadow-none placeholder:text-foreground/40 focus:border-warning focus:ring-2 focus:ring-warning/30"
                   type="password"
                   name="password"
                   autoComplete="current-password"
@@ -98,22 +107,22 @@ const Login = () => {
                 type="submit"
                 variant="primary"
                 isDisabled={isSubmitting}
-                className="w-full bg-warning text-warning-foreground hover:bg-warning/90"
+                className="h-10 min-h-10 w-full rounded-xl bg-warning text-sm font-semibold text-warning-foreground"
               >
                 {isSubmitting && <Spinner size="sm" color="current" />}
                 {isSubmitting ? "Iniciando sesión…" : "Iniciar sesión"}
               </Button>
             </form>
           )}
-        </Card.Content>
-        {!account && (
-          <Card.Footer className="flex flex-wrap gap-1 text-sm">
-            <span className="text-muted">¿Aún no tienes una cuenta?</span>
-            <Link to="/register" className="font-medium underline underline-offset-4">Regístrate</Link>
-          </Card.Footer>
-        )}
-      </Card>
-    </main>
+          {!account && (
+            <footer className="mt-6 flex flex-wrap justify-center gap-1 border-t border-foreground/15 pt-4 text-xs">
+              <span className="text-foreground/65">¿Aún no tienes una cuenta?</span>
+              <Link to="/register" className="font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-warning">Regístrate</Link>
+            </footer>
+          )}
+        </div>
+      </div>
+    </section>
   );
 };
 

@@ -31,6 +31,8 @@ export interface RegisteredUser {
   created_at: string;
   // El backend (UserRead) sempre l'envia; absent es tracta com un compte sense entitat promotora.
   is_promoter?: boolean;
+  // Comptes amb permisos de moderació (US07.0). Absent es tracta com un compte no moderador.
+  is_moderator?: boolean;
 }
 
 // El token viu a la cookie HttpOnly; el store només conserva l’usuari.
@@ -57,6 +59,10 @@ interface AuthState {
 
 // Evita que una recuperació inicial tardana desfaci una acció de l’usuari.
 let sessionRevision = 0;
+
+// Identifica la sessió actual: canvia amb cada login, logout o sessió caducada. Els altres stores
+// la capturen en iniciar una petició per descartar-ne la resposta si arriba en una altra sessió.
+export const getSessionRevision = () => sessionRevision;
 
 const GENERIC_LOGIN_ERROR = "No se ha podido iniciar sesión. Inténtalo de nuevo en unos instantes.";
 

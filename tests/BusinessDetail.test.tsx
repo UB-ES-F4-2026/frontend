@@ -13,6 +13,10 @@ const opportunityState = vi.hoisted(() => ({
   businessOpportunity: null as BusinessOpportunityGetResponse | null,
   fetchBusinessOpportunity: vi.fn(),
   refreshBusinessOpportunity: vi.fn(),
+  // Marcador «Guardar» (US02.4): es prova a SaveOpportunity.test.tsx.
+  savingIds: [] as number[],
+  saveError: null as { id: number; message: string } | null,
+  toggleSaved: vi.fn(),
 }));
 
 // El diàleg d'inversió es prova a CommitInvestment.test.tsx; aquí només si s'obre i amb quines dades.

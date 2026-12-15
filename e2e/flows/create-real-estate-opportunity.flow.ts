@@ -278,7 +278,8 @@ export const registerCreateRealEstateOpportunityFlow = () => {
           await expect(card).toContainText("Inmobiliaria");
           await expect(card).toContainText("Pendiente de revisión");
           // Encara no té detall públic: el títol no és un enllaç.
-          await expect(card.getByRole("link")).toHaveCount(0);
+          await expect(card.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+          await expect(card.getByRole("link", { name: "Editar", exact: true })).toBeVisible();
         });
 
         await test.step("US06.1.1 c7 · La aportación inicial queda reservada: la oportunidad muestra 5.000,00 € y 1 inversor", async () => {
@@ -323,10 +324,10 @@ export const registerCreateRealEstateOpportunityFlow = () => {
           await expect(investment.getByRole("definition")).toHaveText([eur(INITIAL)]);
           await expect(investment.getByRole("link")).toHaveCount(0);
 
-          // Compta al total compromès (el mateix import que a «Mi saldo»), però no com a «En financiación».
+          // La reserva inicial encara no és capital invertit ni un repartiment rebut (US08.3).
           const summary = page.getByLabel("Resumen", { exact: true });
-          await expect(summary.getByRole("term")).toHaveText(["Total comprometido", "Inversiones", "En financiación"]);
-          await expect(summary.getByRole("definition")).toHaveText([eur(INITIAL), "1", "0"]);
+          await expect(summary.getByRole("term")).toHaveText(["Capital invertido", "Total recibido", "Compromisos reservados"]);
+          await expect(summary.getByRole("definition")).toHaveText([eur(0), eur(0), eur(INITIAL)]);
         });
       },
     );

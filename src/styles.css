@@ -27,7 +27,7 @@ body {
   min-height: 100vh;
 }
 
-/* Colors del registre i del panell lateral segons la maqueta del PO. */
+/* Colors del registre, l'inici de sessió i el seu panell lateral segons la maqueta del PO. */
 .register-theme {
   --background: #ffffff;
   --foreground: #101828;

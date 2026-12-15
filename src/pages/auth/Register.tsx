@@ -9,6 +9,7 @@ import { validatePromotingEntity } from "./validatePromotingEntity";
 import type { PromotingEntityErrors } from "./validatePromotingEntity";
 import { validateAccessDetails } from "./validateAccessDetails";
 import type { AccessDetailsErrors } from "./validateAccessDetails";
+import AuthPanel from "../../components/AuthPanel";
 import registrationTeam from "../../assets/equip-thirdman.jpg";
 import { useAuthStore } from "../../store/useAuthStore";
 
@@ -130,18 +131,9 @@ const Register = () => {
   return (
     <section style={{ overflowAnchor: "none" }} className="register-theme flex-1 bg-background text-foreground">
       <div className="mx-auto grid min-h-[calc(100svh-65px)] w-[min(1120px,calc(100%-48px))] gap-6 py-6 md:grid-cols-2 md:gap-[clamp(24px,5vw,80px)]">
-        {/* El panell només es mostra des de md i s’adapta a l’alçada disponible. */}
-        <div className="hidden md:block">
-          <aside aria-labelledby="register-panel-title" className="register-panel sticky top-[89px] flex h-[calc(100svh-113px)] w-full flex-col overflow-hidden rounded-tr-[64px] bg-background text-foreground">
-            <div className="shrink-0 p-[clamp(16px,3vw,32px)]">
-              <p className="mb-3 text-[11px] uppercase tracking-widest text-foreground/85">Personas y posibilidades</p>
-              <h2 id="register-panel-title" className="text-[clamp(24px,min(3.5vw,6vh),44px)] font-medium leading-[1.1] tracking-tight">
-                Las grandes ideas empiezan <span className="block text-warning">contigo.</span>
-              </h2>
-            </div>
-            <img src={registrationTeam} alt="" width="900" height="1350" className="min-h-0 w-full flex-1 object-cover object-center" />
-          </aside>
-        </div>
+        <AuthPanel image={registrationTeam}>
+          Las grandes ideas empiezan <span className="block text-warning">contigo.</span>
+        </AuthPanel>
         <div className="w-full min-w-0 max-w-md self-center justify-self-center">
           <header className="mb-4 flex flex-col gap-3">
             <div>

@@ -1,13 +1,15 @@
+import { mySpaceNav, openMySpace, openMySpaceSection } from "../support/my-space";
 import { test, expect } from "@playwright/test";
-import { createAccount, loginThroughUi, logoutThroughUi, mainNav, uniqueSuffix } from "../support/accounts";
+import { createAccount, loginThroughUi, logoutThroughUi, uniqueSuffix } from "../support/accounts";
 import { eur, fundedPercent } from "../support/money";
 import { listCards, SHORT_DATE, summary } from "../support/portfolio";
 import { PORTFOLIO, SEEDED_PROMOTER } from "../support/seed";
 
 // Cartera de `promotora.e2e`, en l'ordre de la pàgina. Cap flux hi compromet saldo: les xifres són fixes.
-// La pendent de revisió va primer perquè s'ordena per la data de creació (la més recent); la resta,
+// La rebutjada i la pendent van primer per la data de creació; la resta,
 // per la data de publicació, que el seed posa en l'ordre invers al dels identificadors.
 const SEEDED_CARDS = [
+  { title: PORTFOLIO.rejected, type: "Inmobiliaria", status: "Rechazada", committed: 0, target: 3_000_000, investors: "0" },
   { title: PORTFOLIO.pendingReview, type: "Empresarial", status: "Pendiente de revisión", committed: 500_000, target: 6_000_000, investors: "1" },
   { title: PORTFOLIO.realEstateInFunding, type: "Inmobiliaria", status: "En financiación", committed: 3_000_000, target: 12_000_000, investors: "2" },
   { title: PORTFOLIO.landWithoutMap, type: "Inmobiliaria", status: "En financiación", committed: 0, target: 8_000_000, investors: "0" },
@@ -30,9 +32,9 @@ export const registerMyOpportunitiesFlow = () => {
         await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toHaveCount(0);
       });
 
-      await test.step("US05.2 c1 · La entidad promotora tiene el enlace «Mis oportunidades» en la cabecera y entra en la sección", async () => {
+      await test.step("US05.2 c1 · La entidad promotora tiene el enlace «Mis oportunidades» en «Mi espacio» y entra en la sección", async () => {
         await loginThroughUi(page, SEEDED_PROMOTER);
-        await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+        await openMySpaceSection(page, "Mis oportunidades");
 
         await expect(page).toHaveURL(/\/my-opportunities$/);
         await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeVisible();
@@ -53,17 +55,19 @@ export const registerMyOpportunitiesFlow = () => {
         }
       });
 
-      await test.step("US05.2 c4 · La lista va de la más reciente a la más antigua y no incluye la oportunidad rechazada", async () => {
+      await test.step("US05.2 c4 (US07.1) · La llista ordenada inclou la rebutjada amb el seu estat", async () => {
         await expect(listCards(page, "Oportunidades").getByRole("heading", { level: 3 })).toHaveText(
           SEEDED_CARDS.map((item) => item.title),
         );
-        await expect(page.getByText(PORTFOLIO.rejected)).toHaveCount(0);
+        await expect(card(PORTFOLIO.rejected).getByText("Rechazada", { exact: true })).toBeVisible();
+        await expect(card(PORTFOLIO.rejected).getByRole("link")).toHaveCount(0);
+        await expect(card(PORTFOLIO.rejected).getByRole("button")).toHaveCount(0);
       });
 
       await test.step("US05.2 c4 · Cada oportunidad muestra tipo, fecha de publicación, progreso, número de inversores y fecha límite", async () => {
         for (const item of SEEDED_CARDS) {
           const current = card(item.title);
-          const dateLabel = item.status === "Pendiente de revisión" ? "Creada el" : "Publicada el";
+          const dateLabel = item.status === "Pendiente de revisión" || item.status === "Rechazada" ? "Creada el" : "Publicada el";
 
           await expect(current.getByText(item.type, { exact: true })).toBeVisible();
           await expect(current).toContainText(new RegExp(`${dateLabel} ${SHORT_DATE.source}`, "u"));
@@ -95,7 +99,8 @@ export const registerMyOpportunitiesFlow = () => {
       });
 
       await test.step("US05.2 c6 · El título abre el detalle de la oportunidad; la pendiente de revisión no tiene enlace", async () => {
-        await expect(card(PORTFOLIO.pendingReview).getByRole("link")).toHaveCount(0);
+        await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: PORTFOLIO.pendingReview, exact: true })).toHaveCount(0);
+        await expect(card(PORTFOLIO.pendingReview).getByRole("link", { name: "Editar", exact: true })).toBeVisible();
 
         await card(PORTFOLIO.realEstateInFunding)
           .getByRole("link", { name: PORTFOLIO.realEstateInFunding })
@@ -113,12 +118,14 @@ export const registerMyOpportunitiesFlow = () => {
     }) => {
       const legalName = `Promotora Vacía E2E ${uniqueSuffix()} S.L.`;
 
-      await test.step("US05.2 c1 · Una cuenta sin entidad promotora no tiene el enlace «Mis oportunidades» en la cabecera", async () => {
+      await test.step("US05.2 c1 · Una cuenta sin entidad promotora no tiene el enlace «Mis oportunidades» en «Mi espacio»", async () => {
         const account = await createAccount(page, "sin.entidad");
         await loginThroughUi(page, account);
 
-        await expect(mainNav(page).getByRole("link", { name: "Mis inversiones" })).toBeVisible();
-        await expect(mainNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
+        await openMySpace(page);
+
+        await expect(mySpaceNav(page).getByRole("link", { name: "Mis inversiones" })).toBeVisible();
+        await expect(mySpaceNav(page).getByRole("link", { name: "Mis oportunidades" })).toHaveCount(0);
       });
 
       await test.step("US05.2 c2 · Sin entidad promotora, la dirección muestra «Sección solo para entidades promotoras» y «Volver al inicio»", async () => {
@@ -139,7 +146,7 @@ export const registerMyOpportunitiesFlow = () => {
           promotingEntity: { legal_name: legalName },
         });
         await loginThroughUi(page, promoter);
-        await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+        await openMySpaceSection(page, "Mis oportunidades");
 
         await expect(page).toHaveURL(/\/my-opportunities$/);
         await expect(page.getByText(legalName, { exact: true })).toBeVisible();

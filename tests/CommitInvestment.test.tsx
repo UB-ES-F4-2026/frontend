@@ -184,6 +184,24 @@ describe("2. Participació estimada", () => {
     await u.type(amountField(), "1");
     expect(valueOf(dialog, "Participación estimada")).toHaveTextContent("< 0,001 %");
   });
+
+  it("si l'import supera el pendent, informa a la targeta i amaga la participació estimada", async () => {
+    const u = user();
+    const dialog = await openDialog(u);
+    await u.type(amountField(), "115501");
+
+    const equity = valueOf(dialog, "Participación estimada");
+    expect(equity).toHaveTextContent("—");
+    expect(within(dialog).getByText("El importe supera los 115.500,00 € pendientes para alcanzar el objetivo.")).toBeInTheDocument();
+    expect(equity?.parentElement).toHaveClass("bg-danger/10");
+    expect(valueOf(dialog, "Participación estimada")).not.toHaveTextContent("%");
+
+    await u.clear(amountField());
+    await u.type(amountField(), "115500");
+    expect(valueOf(dialog, "Participación estimada")).toHaveTextContent("3,850 %");
+    expect(equity?.parentElement).toHaveClass("bg-warning/10");
+    expect(within(dialog).queryByText(/El importe supera/)).not.toBeInTheDocument();
+  });
 });
 
 describe("3. Validació de l'import", () => {
@@ -200,6 +218,19 @@ describe("3. Validació de l'import", () => {
 
     expect(amountField()).toHaveAttribute("aria-invalid", "true");
     expect(amountField()).toHaveAccessibleDescription(expect.stringContaining(nbsp(message)));
+    expect(screen.queryByRole("dialog", { name: "Confirma tu inversión" })).not.toBeInTheDocument();
+  });
+
+  it("amb un import superior al pendent, «Continuar» conserva l'error vermell de validació", async () => {
+    const u = user();
+    await openDialog(u);
+    await u.type(amountField(), "115501");
+    await u.click(continueButton());
+
+    expect(amountField()).toHaveAttribute("aria-invalid", "true");
+    expect(amountField()).toHaveAccessibleDescription(
+      expect.stringContaining(nbsp("El importe no puede superar los 115.500,00 € pendientes para alcanzar el objetivo.")),
+    );
     expect(screen.queryByRole("dialog", { name: "Confirma tu inversión" })).not.toBeInTheDocument();
   });
 });

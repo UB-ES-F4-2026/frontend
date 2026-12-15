@@ -1,5 +1,5 @@
+import { openMySpaceSection } from "./my-space";
 import { expect, type Page } from "@playwright/test";
-import { mainNav } from "./accounts";
 
 // PNG vàlid d'1x1 píxel: el backend comprova la capçalera del fitxer, no només l'extensió,
 // i la miniatura del formulari l'ha de poder descodificar.
@@ -39,7 +39,7 @@ export async function chooseOption(page: Page, field: RegExp, option: string) {
 
 // Entra a «Mis oportunidades» des de la capçalera, com ho fa l'entitat promotora.
 export async function openMyOpportunities(page: Page) {
-  await mainNav(page).getByRole("link", { name: "Mis oportunidades" }).click();
+  await openMySpaceSection(page, "Mis oportunidades");
   await expect(page).toHaveURL(/\/my-opportunities$/);
   await expect(page.getByRole("heading", { level: 1, name: "Mis oportunidades" })).toBeVisible();
 }

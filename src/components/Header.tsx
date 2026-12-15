@@ -1,6 +1,7 @@
-import { Link, NavLink, useNavigate } from "react-router";
-import { Button, buttonVariants, Chip } from "@heroui/react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Button, buttonVariants } from "@heroui/react";
 
+import { isMySpacePath, MY_SPACE_HOME } from "../pages/my-space/mySpaceSections";
 import { useAuthStore } from "../store/useAuthStore";
 
 const Header = () => {
@@ -9,6 +10,7 @@ const Header = () => {
   const details = useAuthStore((state) => state.details);
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
+  const inMySpace = isMySpacePath(useLocation().pathname);
   const handleLogout = async () => {
     if (await logout()) navigate("/login", { replace: true });
   };
@@ -24,14 +26,13 @@ const Header = () => {
         className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6"
       >
 
-        <Link to="/" className="flex gap-3 items-center">
-          <Chip variant="primary" color="warning" size="lg">
-            <Chip.Label>
-              ES
-            </Chip.Label>
-          </Chip>
-          {/* Amb sessió, en mòbil cedim l'espai a «Mi saldo»; el nom continua al nom accessible. */}
-          <p className={`whitespace-nowrap font-bold tracking-tight text-foreground ${account ? "sr-only sm:not-sr-only" : ""}`}>
+        <Link to="/" className="flex items-center gap-2">
+          {/* El cercle repeteix el nom: s'amaga a les tecnologies d'assistència. */}
+          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-xs font-extrabold text-brand-foreground">
+            F4
+          </span>
+          {/* Amb sessió, en mòbil cedim l'espai a «Mi espacio»; el nom continua al nom accessible. */}
+          <p className={`whitespace-nowrap text-xl font-extrabold tracking-tight text-brand ${account ? "sr-only sm:not-sr-only" : ""}`}>
             Grupo F4
           </p>
         </Link>
@@ -44,18 +45,15 @@ const Header = () => {
         <div className="flex items-center gap-3 sm:gap-4">
           {account ? (
             <>
-              {/* Fora del bloc ocult en mòbil: «Mi saldo» ha de ser accessible a qualsevol amplada. */}
-              <NavLink to="/my-balance" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                Mi saldo
-              </NavLink>
-              <NavLink to="/my-investments" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                Mis inversiones
-              </NavLink>
-              {account.is_promoter && (
-                <NavLink to="/my-opportunities" className={(s) => `${navLinkClass(s)} whitespace-nowrap`}>
-                  Mis oportunidades
-                </NavLink>
-              )}
+              {/* Fora del bloc ocult en mòbil: «Mi espacio» ha de ser accessible a qualsevol amplada.
+                  Queda actiu a totes les seves seccions i als fluxos que en pengen (US01.10). */}
+              <Link
+                to={MY_SPACE_HOME}
+                aria-current={inMySpace ? "page" : undefined}
+                className={`${navLinkClass({ isActive: inMySpace })} whitespace-nowrap`}
+              >
+                Mi espacio
+              </Link>
               <Button variant="danger" size="lg" onPress={handleLogout} isDisabled={status === "loading"}>
                 Cerrar sesión
               </Button>

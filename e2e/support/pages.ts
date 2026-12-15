@@ -1,3 +1,4 @@
+import { openMySpaceSection } from "./my-space";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mainNav } from "./accounts";
 import { eur } from "./money";
@@ -32,9 +33,9 @@ export const catalogCard = (page: Page, title: string) =>
 
 // Llança una acció que recarrega el catàleg i espera la seva resposta: el catàleg no descarta
 // respostes antigues, així que cada pas ha d'esperar la seva abans de continuar.
-export async function catalogResponse(page: Page, action: () => Promise<unknown>) {
+export async function catalogResponse(page: Page, action: () => Promise<unknown>, matches: (url: URL) => boolean = () => true) {
   const responsePromise = page.waitForResponse(
-    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET",
+    (response) => isCatalogRequest(response.url()) && response.request().method() === "GET" && matches(new URL(response.url())),
   );
   await action();
   const response = await responsePromise;
@@ -86,7 +87,7 @@ export async function expectWalletBalance(page: Page, availableCents: number, co
 }
 
 export async function openMyBalance(page: Page) {
-  await mainNav(page).getByRole("link", { name: "Mi saldo" }).click();
+  await openMySpaceSection(page, "Mi saldo");
   await expect(page).toHaveURL(/\/my-balance$/);
   await expect(page.getByRole("heading", { level: 1, name: "Mi saldo" })).toBeVisible();
 }

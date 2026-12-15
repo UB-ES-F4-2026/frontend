@@ -15,6 +15,55 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
 jobs:
+  dependency-audit:
+    name: Frontend dependency security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Audit the complete npm lockfile without installing packages
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src node:22-bookworm-slim \
+            npm audit --package-lock-only --ignore-scripts --audit-level=low --json > "$RUNNER_TEMP/dependency-audit.json"
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-dependency-audit
+          path: ${{ runner.temp }}/dependency-audit.json
+          if-no-files-found: warn
+
+  secret-scan:
+    name: Frontend secret detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan Git history with redacted output
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /src --redact --log-opts=--all --no-banner --verbose
+
+  security-analysis:
+    name: Frontend static security analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Scan application code with pinned security rules
+        run: |
+          docker run --rm --network none -v "$PWD:/src:ro" -w /src \
+            semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+            sh scripts/security-sast.sh
+
   frontend-unit-coverage:
     name: Frontend unit tests and coverage
     runs-on: ubuntu-latest
@@ -26,13 +75,33 @@ jobs:
       - name: Build frontend test image
         run: docker build --tag frontend-ci .
       - name: Run unit tests with coverage
+        id: unit
         run: |
           # Ordre aleatori: una prova que depèn d'una altra falla aquí. Vitest escriu la
           # llavor al registre («Running tests with seed») i --sequence.seed la reprodueix.
           docker create --name frontend-unit-coverage frontend-ci npm run test:unit:coverage -- --sequence.shuffle
-          docker start -a frontend-unit-coverage
+          set -o pipefail
+          docker start -a frontend-unit-coverage 2>&1 | tee "$RUNNER_TEMP/tests.log"
           docker cp frontend-unit-coverage:/app/coverage ./coverage
-      - name: Upload frontend coverage report
+      - name: Resum de proves (Unitàries)
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.unit.outcome }}
+          METRICS_FILE: ${{ runner.temp }}/metrics-unit.json
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/test_summary.py "Unitàries" "$RUNNER_TEMP/tests.log" coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publica les mètriques de proves (Unitàries)
+        if: always()
+        # Accessòria: si la pujada falla, el job conserva el resultat de les proves.
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-metrics-unit
+          path: ${{ runner.temp }}/metrics-unit.json
+          if-no-files-found: warn
+      - name: Publica l'informe de cobertura
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: frontend-unit-coverage
@@ -61,7 +130,28 @@ jobs:
       - name: Compile production frontend
         run: docker run --rm frontend-ci npm run build
       - name: Run frontend integration tests
-        run: docker run --rm frontend-ci npm run test:integration -- --sequence.shuffle
+        id: integration
+        run: |
+          set -o pipefail
+          docker run --rm frontend-ci npm run test:integration -- --sequence.shuffle 2>&1 | tee "$RUNNER_TEMP/tests.log"
+      - name: Resum de proves (Integració)
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.integration.outcome }}
+          METRICS_FILE: ${{ runner.temp }}/metrics-integration.json
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/test_summary.py "Integració" "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publica les mètriques de proves (Integració)
+        if: always()
+        # Accessòria: si la pujada falla, el job conserva el resultat de les proves.
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-metrics-integration
+          path: ${{ runner.temp }}/metrics-integration.json
+          if-no-files-found: warn
       - name: Build production image
         run: docker build --file Dockerfile.production --tag frontend-production-ci .
       - name: Validate Caddy configuration
@@ -80,7 +170,7 @@ jobs:
   required-checks:
     name: Frontend required checks
     if: always()
-    needs: [frontend-unit-coverage, frontend-build]
+    needs: [frontend-unit-coverage, frontend-build, dependency-audit, secret-scan, security-analysis]
     runs-on: ubuntu-latest
     steps:
       # main only receives release/* and hotfix/*; this check is already required on main.
@@ -96,7 +186,27 @@ jobs:
       - env:
           UNIT: ${{ needs.frontend-unit-coverage.result }}
           INTEGRATION: ${{ needs.frontend-build.result }}
-        run: test "$UNIT" = success && test "$INTEGRATION" = success
+          DEPENDENCIES: ${{ needs.dependency-audit.result }}
+          SECRETS: ${{ needs.secret-scan.result }}
+          SECURITY: ${{ needs.security-analysis.result }}
+        run: test "$UNIT" = success && test "$INTEGRATION" = success && test "$DEPENDENCIES" = success && test "$SECRETS" = success && test "$SECURITY" = success
+      # Avisa el panell de proves (qa-reports) perquè reculli aquesta execució quan acabi.
+      # Sense el secret (forks, Dependabot) no fa res, i mai fa fallar el job.
+      - name: Avisa el panell de proves
+        if: always()
+        continue-on-error: true
+        env:
+          QA_REPORTS_TOKEN: ${{ secrets.QA_REPORTS_TOKEN }}
+        run: |
+          if [ -z "$QA_REPORTS_TOKEN" ]; then
+            echo "Sense QA_REPORTS_TOKEN: no s'avisa el panell."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 20 -X POST \
+            -H "Authorization: Bearer $QA_REPORTS_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/UB-ES-F4-2026/qa-reports/actions/workflows/collect.yml/dispatches \
+            -d "{\"ref\":\"main\",\"inputs\":{\"repo\":\"frontend\",\"run_id\":\"$GITHUB_RUN_ID\"}}"
 
   publish:
     name: Publish frontend image
