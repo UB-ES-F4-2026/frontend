@@ -1,0 +1,6 @@
+# Excepcions revisades de l'historial; no s'exclou cap directori de proves.
+# UUID d'idempotència constant de la prova del store de distribucions.
+314f96e47c6abb5bd3798825045713670e3e9ef0:tests/useDistributionStore.test.ts:generic-api-key:17
+# client_secret ficticis de respostes simulades, sense connexió amb Stripe.
+735dc7f528f8051ddee654a20cfc940196461d0c:tests/useWalletStore.test.ts:generic-api-key:146
+3d2d7df12fb51e419d828cf3ed49ce8a01ee776b:tests/WalletDepositForm.test.tsx:generic-api-key:38
